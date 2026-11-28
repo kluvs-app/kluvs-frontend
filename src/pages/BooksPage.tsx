@@ -20,39 +20,12 @@ import KluvsReadBadge from '../components/KluvsReadBadge'
 import { SHELF_SECTIONS } from '../constants/shelves'
 import { isKnownShelf } from '../utils/enums'
 import Button from '../components/ui/Button'
+import EmptyState from '../components/ui/EmptyState'
+import ErrorState from '../components/ui/ErrorState'
+import { useAuth } from '../contexts/AuthContext'
 import ShelfPill from '../components/ShelfPill'
 
 // ── Sub-components ────────────────────────────────────────────────────────────
-
-function StackedCoverPlaceholder({ size }: { size: 'sm' | 'lg' }) {
-  const sm = size === 'sm'
-  const w = sm ? 62 : 112
-  const h = sm ? 88 : 160
-  const containerW = sm ? 110 : 220
-  const containerH = sm ? 110 : 200
-  const covers = sm
-    ? [{ tilt: -6, x: -22, y: 2, z: 1 }, { tilt: 3, x: 0, y: -2, z: 2 }, { tilt: 9, x: 22, y: 2, z: 3 }]
-    : [{ tilt: -7, x: -46, y: 4, z: 1 }, { tilt: 4, x: 0, y: -4, z: 2 }, { tilt: 10, x: 46, y: 4, z: 3 }]
-  return (
-    <div style={{ position: 'relative', width: containerW, height: containerH, flexShrink: 0 }}>
-      {covers.map((c, i) => (
-        <div key={i} style={{
-          position: 'absolute', inset: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: c.z,
-        }}>
-          <div style={{
-            width: w, height: h, borderRadius: 2, overflow: 'hidden',
-            transform: `translate(${c.x}px, ${c.y}px) rotate(${c.tilt}deg)`,
-            transformOrigin: 'center center',
-            boxShadow: '0 6px 18px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.03)',
-            background: 'repeating-linear-gradient(135deg, var(--color-bg-elevated) 0, var(--color-bg-elevated) 5px, var(--color-divider) 5px, var(--color-divider) 10px)',
-          }} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
 function Shimmer({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return <div style={style} className={`bg-[var(--color-bg-elevated)] rounded animate-pulse ${className}`} />
@@ -126,6 +99,7 @@ function GridShimmer({ search, count }: { search?: boolean; count: number }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function BooksPage() {
+  const { isOnline } = useAuth()
   const [view, setView]                 = useState<'shelf' | 'search'>('shelf')
   const [query, setQuery]               = useState('')
   const [results, setResults]           = useState<Book[]>([])
@@ -164,7 +138,7 @@ export default function BooksPage() {
   }, [view])
 
   // Fetch shelved books on mount — "My Shelf" is the default view
-  useEffect(() => {
+  const loadShelves = useCallback(() => {
     setLoadingShelves(true)
     setShelvesError('')
     invokeFunction<ShelfListResponse>('shelf', { method: 'GET' })
@@ -175,6 +149,8 @@ export default function BooksPage() {
       .catch(() => setShelvesError('Could not load shelves.'))
       .finally(() => setLoadingShelves(false))
   }, [])
+
+  useEffect(() => { loadShelves() }, [loadShelves])
 
   const search = useCallback(async (q: string, page = 0) => {
     if (!q.trim()) { setResults([]); setHasMore(false); return }
@@ -547,27 +523,16 @@ export default function BooksPage() {
             )}
 
             {!loadingShelves && shelvesError && (
-              <p className="t-body-m t-feature text-[var(--color-text-secondary)]">{shelvesError}</p>
+              <ErrorState message={shelvesError} isNoConnection={!isOnline} onRetry={loadShelves} />
             )}
 
             {!loadingShelves && !shelvesError && !hasShelvedBooks && (
-              <div className="flex flex-col items-center justify-center text-center gap-6 py-16 lg:py-24">
-                <StackedCoverPlaceholder size="lg" />
-                <div>
-                  <p className="t-headline-s t-feature text-[var(--color-text-secondary)] mb-[10px] lg:t-headline-m">
-                    Nothing shelved yet.
-                  </p>
-                  <p className="t-body-m text-[var(--color-text-meta)] max-w-[340px] mx-auto">
-                    Search for a book and add it to Want to Read, Read, or Not Finished, and it'll show up here.
-                  </p>
-                </div>
-                <Button
-                  variant="primary"
-                  onClick={goToSearch}
-                >
-                  Search for a book
-                </Button>
-              </div>
+              <EmptyState
+                heading="Nothing shelved yet."
+                body="Search for a book and add it to Want to Read, Read, or Not Finished, and it'll show up here."
+                illustration="empty-shelf"
+                action={<Button variant="primary" onClick={goToSearch}>Search for a book</Button>}
+              />
             )}
 
             {!loadingShelves && !shelvesError && hasShelvedBooks && (
@@ -601,20 +566,16 @@ export default function BooksPage() {
 
         {view === 'search' && (
           <>
-            {searchError && <p className="t-body-m text-danger mb-4">{searchError}</p>}
+            {searchError && (
+              <ErrorState message={searchError} isNoConnection={!isOnline} onRetry={() => search(query)} />
+            )}
 
             {!query.trim() && (
-              <div className="flex flex-col items-center justify-center text-center gap-6 py-16 lg:py-24">
-                <StackedCoverPlaceholder size="lg" />
-                <div>
-                  <p className="t-headline-s t-feature text-[var(--color-text-secondary)] mb-[10px] lg:t-headline-m">
-                    Start typing.
-                  </p>
-                  <p className="t-body-m text-[var(--color-text-meta)] max-w-[340px] mx-auto">
-                    Find a book by title or author. We'll pull the cover, the blurb, and a note on the author.
-                  </p>
-                </div>
-              </div>
+              <EmptyState
+                heading="Start typing."
+                body="Find a book by title or author. We'll pull the cover, the blurb, and a note on the author."
+                illustration="book-search"
+              />
             )}
 
             {query.trim() && searching && results.length === 0 && (
@@ -622,17 +583,11 @@ export default function BooksPage() {
             )}
 
             {query.trim() && !searching && results.length === 0 && !searchError && (
-              <div className="flex flex-col items-center justify-center text-center gap-6 py-16 lg:py-24">
-                <StackedCoverPlaceholder size="lg" />
-                <div>
-                  <p className="t-headline-s t-feature text-[var(--color-text-secondary)] mb-[10px] lg:t-headline-m">
-                    No matches.
-                  </p>
-                  <p className="t-body-m text-[var(--color-text-meta)] max-w-[340px] mx-auto">
-                    No books found for "{query}". Try a different title or author.
-                  </p>
-                </div>
-              </div>
+              // Text only, by design (design-system/docs/states.md)
+              <EmptyState
+                heading="No matches."
+                body={`No books found for "${query}". Try a different title or author.`}
+              />
             )}
 
             {results.length > 0 && (

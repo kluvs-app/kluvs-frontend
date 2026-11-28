@@ -30,6 +30,8 @@ import MemberBadge from '../components/MemberBadge'
 import DiscussionsTimeline from '../components/DiscussionsTimeline'
 import ProgressRow from '../components/ProgressRow'
 import Button from '../components/ui/Button'
+import EmptyState from '../components/ui/EmptyState'
+import ErrorState from '../components/ui/ErrorState'
 import TriggerPill from '../components/ui/TriggerPill'
 
 type MobileTab = 'overview' | 'discussions' | 'members'
@@ -73,7 +75,7 @@ function DiscordIndicator({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
 export default function ClubDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { member, getRoleForClub, refreshMemberData } = useAuth()
+  const { member, getRoleForClub, refreshMemberData, isOnline } = useAuth()
   const { setTopBar, resetTopBar } = useMobileTopBar()
 
   const memberClub = member?.clubs.find((c) => c.id === slug)
@@ -303,10 +305,12 @@ export default function ClubDetailPage() {
 
   if (!club) {
     return error ? (
-      <main className="px-6 py-6">
-        <div className="bg-danger/10 border border-danger/30 rounded-card p-4">
-          <p className="t-label text-danger">{error}</p>
-        </div>
+      <main className="px-6">
+        <ErrorState
+          message={error}
+          isNoConnection={!isOnline}
+          onRetry={slug ? () => fetchClub(slug) : undefined}
+        />
       </main>
     ) : null
   }
@@ -606,25 +610,18 @@ export default function ClubDetailPage() {
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center text-center mb-12 pb-12 border-b border-[var(--color-divider)]">
-                      <p className="t-eyebrow text-[var(--color-text-secondary)] mb-3">
-                        GETTING STARTED
-                      </p>
-                      <h2 className="t-headline-l t-feature text-[var(--color-text-primary)] mb-3">
-                        Start reading together.
-                      </h2>
-                      <p className="t-body-l text-[var(--color-text-secondary)] mb-6 max-w-[360px]">
-                        Pick a book and kick off your club's first session.
-                      </p>
-                      {isAdmin && (
-                        <Button
-                          variant="primary"
-                          onClick={() => setShowNewSessionModal(true)}
-                        >
+                    <EmptyState
+                      heading="Start reading together."
+                      body="Pick a book and kick off your club's first session."
+                      illustration="no-session"
+                      action={isAdmin && (
+                        <Button variant="primary" onClick={() => setShowNewSessionModal(true)}>
                           Start Session
                         </Button>
                       )}
-                    </div>
+                      compact
+                      className="mb-12 pb-12 border-b border-[var(--color-divider)]"
+                    />
                   )}
 
                   {/* Discussions + Members: two-column layout */}
@@ -820,22 +817,17 @@ Invite
             <div className="space-y-6">
               {/* NOW READING */}
               {!club.active_session && (
-                <div className="flex flex-col items-center text-center py-4 pb-2">
-                  <p className="t-eyebrow text-[var(--color-text-secondary)] mb-2">
-                    NO SESSION YET
-                  </p>
-                  <p className="t-headline-s t-feature text-[var(--color-text-primary)] mb-4">
-                    Start reading together.
-                  </p>
-                  {isAdmin && (
-                    <Button
-                      variant="primary"
-                      onClick={() => setShowNewSessionModal(true)}
-                    >
+                <EmptyState
+                  heading="Start reading together."
+                  body="Pick a book and kick off your club's first session."
+                  illustration="no-session"
+                  action={isAdmin && (
+                    <Button variant="primary" onClick={() => setShowNewSessionModal(true)}>
                       Start Session
                     </Button>
                   )}
-                </div>
+                  compact
+                />
               )}
               {club.active_session && (
                 <div>
@@ -1073,17 +1065,14 @@ Invite
 
               {/* Invite CTA when flying solo */}
               {clubMembers.length <= 1 && isAdmin && (
-                <div className="mt-5 flex flex-col items-center text-center py-4">
-                  <p className="t-title-m t-feature text-[var(--color-text-secondary)] mb-4">
-                    Invite others to get the conversation going.
-                  </p>
-                  <Button
-                    variant="primary"
-                    onClick={handleAddMember}
-                  >
-                    Invite Members
-                  </Button>
-                </div>
+                <EmptyState
+                  heading="Just you, for now."
+                  body="Invite others to get the conversation going."
+                  illustration="empty-members"
+                  action={<Button variant="primary" onClick={handleAddMember}>Invite Members</Button>}
+                  compact
+                  className="mt-5"
+                />
               )}
             </div>
           ) : null}

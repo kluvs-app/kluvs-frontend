@@ -9,6 +9,7 @@ import BookCover from '../components/ui/BookCover'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
 import AvatarStack from '../components/ui/AvatarStack'
 import Button from '../components/ui/Button'
+import EmptyState from '../components/ui/EmptyState'
 
 interface ClubsPageProps {
   openNewModal?: boolean
@@ -56,22 +57,17 @@ export default function ClubsPage({ openNewModal = false }: ClubsPageProps) {
   if (clubs.length === 0) {
     return (
       <>
-        <div className="min-h-screen bg-[var(--color-bg)] flex flex-col items-center justify-center px-5 py-8 gap-8">
-          <BookCover size="lg" title="Book cover placeholder" />
-          <div className="text-center">
-            <h2 className="t-headline-l t-feature text-[var(--color-text-primary)] mb-4">
-              No clubs yet.
-            </h2>
-            <p className="t-body-l text-[var(--color-text-secondary)] mb-8 max-w-[280px] mx-auto">
-              Start a club to read alongside friends, or accept an invite to join one.
-            </p>
-            <Button
-              variant="primary" className="w-full max-w-[280px]"
-              onClick={() => setShowAddClubModal(true)}
-            >
-              Create your first club
-            </Button>
-          </div>
+        <div className="min-h-screen bg-[var(--color-bg)] flex flex-col items-center justify-center px-5">
+          <EmptyState
+            heading="No clubs yet."
+            body="Start a club to read alongside friends, or accept an invite to join one."
+            illustration="empty-clubs"
+            action={
+              <Button variant="primary" onClick={() => setShowAddClubModal(true)}>
+                Create your first club
+              </Button>
+            }
+          />
         </div>
         <AddClubModal
           isOpen={showAddClubModal}
