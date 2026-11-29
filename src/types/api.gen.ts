@@ -216,7 +216,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get a discussion with the caller's view of it
+         * @description Returns everything the Discussion screen shows above its tabs in one call: the discussion, its session's book, the club it belongs to, the caller's role in that club, the attendance roster, and the caller's own private note.
+         *
+         *     The Board is not included; load it with `GET /board-post`, in parallel.
+         */
+        get: operations["getDiscussion"];
         /**
          * Update Discussion
          * @description Partially update a discussion's title, scheduled_at, or location.
@@ -292,6 +298,66 @@ export interface paths {
          * @description Permanently removes the calling member's own note.
          */
         delete: operations["deleteDiscussionNote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/board-post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a discussion's Board
+         * @description Returns a page of the discussion's Board, newest first, with written posts and Ready entries mixed by `created_at`. Pass the previous response's `next_cursor` as `cursor` to get the next page; omit it to start from the newest entry (e.g. on refresh).
+         */
+        get: operations["listBoardPosts"];
+        /**
+         * Edit a post
+         * @description Edits the caller's own written post and sets `edited_at`. Send at least one of `content` and `has_spoilers`. Only the author may edit, and must be a member of the post's club; there is no time limit. Ready entries cannot be edited.
+         */
+        put: operations["updateBoardPost"];
+        /**
+         * Write a post on a discussion's Board
+         * @description Creates a written post (`kind: post`) authored by the caller. Any member of the discussion's club may post, including after the discussion has taken place. Ready entries are created through `POST /discussion-ready`, not here.
+         */
+        post: operations["createBoardPost"];
+        /**
+         * Delete a post
+         * @description Permanently removes a written post. Allowed for the post's author, and for owners and admins of the post's club. The caller must be a member of that club. Ready entries cannot be deleted here, by anyone: their member clears them with `DELETE /discussion-ready`.
+         */
+        delete: operations["deleteBoardPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/discussion-ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the caller as ready for a discussion
+         * @description Adds the caller's Ready entry (`kind: ready`) to the discussion's Board. Idempotent: if the caller is already ready, returns the existing entry unchanged. Each member has at most one Ready entry per discussion, and only the member themselves can set it.
+         *
+         *     Rejected once the discussion's `scheduled_at` has passed.
+         */
+        post: operations["setDiscussionReady"];
+        /**
+         * Clear the caller's Ready entry for a discussion
+         * @description Removes the caller's own Ready entry from the discussion's Board. A no-op (still 204) if the caller isn't ready. Only the member themselves can clear it.
+         *
+         *     Rejected once the discussion's `scheduled_at` has passed.
+         */
+        delete: operations["clearDiscussionReady"];
         options?: never;
         head?: never;
         patch?: never;
@@ -676,6 +742,21 @@ export interface components {
             /** @description Discussion location or platform */
             location: string | null;
         };
+        /** @description A discussion with the caller's view of it, as returned by GET /discussion. */
+        DiscussionDetail: components["schemas"]["Discussion"] & components["schemas"]["DiscussionDetailExtras"];
+        DiscussionDetailExtras: {
+            /** @description The club the discussion's session belongs to */
+            club_id: string;
+            book: components["schemas"]["BookSummary"];
+            /**
+             * @description The caller's role in the discussion's club
+             * @enum {string}
+             */
+            my_role: "owner" | "admin" | "member";
+            attendance: components["schemas"]["DiscussionAttendanceRosterResponse"];
+            /** @description The caller's own private note, or null if they have not written one */
+            my_note: components["schemas"]["DiscussionNote"] | null;
+        };
         ReadingProgress: {
             /** Format: uuid */
             id: string;
@@ -809,7 +890,7 @@ export interface components {
              */
             ended_at: string | null;
         };
-        /** @description A lightweight book reference as embedded within a reading progress entry. */
+        /** @description A lightweight book reference, as embedded within a reading progress entry or a discussion detail. */
         BookSummary: {
             id: number;
             title: string;
@@ -1286,6 +1367,63 @@ export interface components {
         DiscussionNoteUpdateRequest: {
             id: string;
             content: string;
+        };
+        /** @description An entry on a Board: a written post (`kind: post`) or a member's Ready entry (`kind: ready`). */
+        BoardPost: {
+            /** Format: uuid */
+            id: string;
+            club_id: string;
+            /** @description The discussion this entry belongs to. Always set for now; null is reserved for future club-level posts. */
+            discussion_id: string | null;
+            /**
+             * @description `post`: written by a member. `ready`: the member marked themselves ready (see /discussion-ready).
+             * @enum {string}
+             */
+            kind: "post" | "ready";
+            /** @description The post's text (1–2000 characters). Null for Ready entries. */
+            content: string | null;
+            /** @description Set by the author. Clients hide the content until the reader reveals it. Always false for Ready entries. */
+            has_spoilers: boolean;
+            author: components["schemas"]["BoardPostAuthor"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the author last edited the post, or null if never edited. Drives the "edited" label.
+             */
+            edited_at: string | null;
+        };
+        /** @description The member who wrote a Board entry. */
+        BoardPostAuthor: {
+            member_id: number;
+            name: string;
+            handle: string;
+            avatar_path: string | null;
+        };
+        BoardFeedResponse: {
+            /** @description This page's entries, newest first */
+            posts: components["schemas"]["BoardPost"][];
+            /** @description Pass as `cursor` to get the next page; null when this is the last page */
+            next_cursor: string | null;
+            /** @description Whether the caller has a Ready entry for this discussion, whichever page it is on */
+            my_ready: boolean;
+        };
+        BoardPostCreateRequest: {
+            discussion_id: string;
+            /** @description 1–2000 characters, counted as UTF-16 code units (String.length in JS and Kotlin), and not empty after trimming */
+            content: string;
+            /** @description Optional; defaults to false when omitted. */
+            has_spoilers?: boolean;
+        };
+        /** @description Send at least one of content and has_spoilers. */
+        BoardPostUpdateRequest: {
+            id: string;
+            /** @description Same rules as on create */
+            content?: string;
+            has_spoilers?: boolean;
+        };
+        DiscussionReadyRequest: {
+            discussion_id: string;
         };
         /** @description Lightweight club reference returned by the invite preview endpoint. */
         ClubPreview: {
@@ -2400,6 +2538,57 @@ export interface operations {
             };
         };
     };
+    getDiscussion: {
+        parameters: {
+            query: {
+                /** @description Discussion ID */
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The discussion and the caller's view of it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionDetail"];
+                };
+            };
+            /** @description Missing id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, or caller is not a member of the discussion's club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Discussion not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateDiscussion: {
         parameters: {
             query?: never;
@@ -2883,6 +3072,326 @@ export interface operations {
             };
             /** @description Note not found, or no member record for the authenticated user */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listBoardPosts: {
+        parameters: {
+            query: {
+                discussion_id: string;
+                /** @description Max entries per page (default 20, max 50) */
+                limit?: number;
+                /** @description Opaque cursor from a previous response's `next_cursor`. Omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the Board */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardFeedResponse"];
+                };
+            };
+            /** @description Missing discussion_id, invalid limit, or invalid cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, or caller is not a member of the discussion's club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Discussion not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateBoardPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardPostUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Post updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPost"];
+                };
+            };
+            /** @description Validation failure: missing id, neither content nor has_spoilers sent, content empty or longer than 2000 characters, or the target is a Ready entry */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, caller is not a member of the post's club, or caller is not the post's author */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Post not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createBoardPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardPostCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Post created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPost"];
+                };
+            };
+            /** @description Validation failure: missing discussion_id, or content empty after trimming or longer than 2000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, or caller is not a member of the discussion's club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Discussion not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteBoardPost: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing id, or the target is a Ready entry */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, caller is not a member of the post's club, or caller is neither the author nor an owner/admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Post not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setDiscussionReady: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscussionReadyRequest"];
+            };
+        };
+        responses: {
+            /** @description The caller's Ready entry (new or existing) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardPost"];
+                };
+            };
+            /** @description Missing discussion_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, or caller is not a member of the discussion's club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Discussion not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The discussion's scheduled_at has passed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clearDiscussionReady: {
+        parameters: {
+            query: {
+                discussion_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ready entry cleared (or none existed) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing discussion_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted, or caller is not a member of the discussion's club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Discussion not found, or no member record for the authenticated user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The discussion's scheduled_at has passed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
