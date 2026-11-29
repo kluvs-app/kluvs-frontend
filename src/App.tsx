@@ -6,6 +6,7 @@ import { ThemeProvider } from './contexts/ThemeContext'
 import { APP_DOMAIN_STORAGE_KEY } from './utils/domainNav'
 import ClubsPage from './pages/ClubsPage'
 import ClubDetailPage from './pages/ClubDetailPage'
+import DiscussionPage from './pages/DiscussionPage'
 import ProfilePage from './pages/ProfilePage'
 import BooksPage from './pages/BooksPage'
 import LoginPage from './pages/LoginPage'
@@ -130,6 +131,7 @@ function App() {
                   <Route path="/clubs" element={<ClubsPage />} />
                   <Route path="/clubs/new" element={<ClubsPage openNewModal />} />
                   <Route path="/clubs/:slug" element={<ClubDetailPage />} />
+                  <Route path="/clubs/:slug/discussions/:discussionId" element={<DiscussionPage />} />
                   <Route path="/books" element={<BooksPage />} />
                 </Route>
               </Route>

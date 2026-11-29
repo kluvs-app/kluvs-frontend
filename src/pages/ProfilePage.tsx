@@ -10,8 +10,6 @@ import EditProfileModal from '../components/modals/EditProfileModal'
 import SignOutModal from '../components/modals/SignOutModal'
 import DeleteAccountModal from '../components/modals/DeleteAccountModal'
 import ReadingLogModal from '../components/modals/ReadingLogModal'
-import DiscussionNoteModal from '../components/modals/DiscussionNoteModal'
-import AttendanceControl from '../components/AttendanceControl'
 import KebabMenu from '../components/ui/KebabMenu'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
 import EmptyState from '../components/ui/EmptyState'
@@ -175,7 +173,6 @@ export default function ProfilePage() {
   const [showSignOutModal, setShowSignOutModal] = useState(false)
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false)
   const [showReadingLogModal, setShowReadingLogModal] = useState(false)
-  const [showNoteModal, setShowNoteModal] = useState(false)
 
   useEffect(() => {
     if (!member?.clubs.length) { setLoading(false); return }
@@ -215,6 +212,7 @@ export default function ProfilePage() {
     .flatMap(c =>
       (c.active_session?.discussions ?? []).map(d => ({
         ...d,
+        clubId: c.id,
         clubName: c.name,
         book: c.active_session!.book,
       }))
@@ -260,6 +258,7 @@ export default function ProfilePage() {
     : null
 
   const nextDiscDate = nextDiscussion ? formatUpNextDate(nextDiscussion.scheduled_at) : null
+  const upNextPath = nextDiscussion ? `/clubs/${nextDiscussion.clubId}/discussions/${nextDiscussion.id}` : ''
 
   const desktopStats = [
     { num: member?.clubs.length ?? 0, label: 'Active clubs' },
@@ -403,8 +402,9 @@ export default function ProfilePage() {
       {!loading && nextDiscussion && (
         <>
           {/* Mobile Up Next */}
-          <div
-            className="md:hidden pt-7 pb-7"
+          <Link
+            to={upNextPath}
+            className="md:hidden block pt-7 pb-7"
             style={{ borderBottom: `1px solid ${HAIRLINE}` }}
           >
             <div className="flex justify-between items-baseline mb-3.5">
@@ -430,25 +430,12 @@ export default function ProfilePage() {
                   )}
                 </p>
               </div>
-              <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                <button
-                  onClick={() => setShowNoteModal(true)}
-                  aria-label="Food for thought note"
-                  title="Food for thought"
-                  className="p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
-                  </svg>
-                </button>
-                <AttendanceControl discussion={nextDiscussion} />
-              </div>
             </div>
-          </div>
+          </Link>
 
           {/* Desktop Up Next */}
-          <div
+          <Link
+            to={upNextPath}
             className="hidden md:grid md:grid-cols-[160px_1fr] md:gap-8 py-[52px]"
             style={{ borderBottom: `1px solid ${HAIRLINE}` }}
           >
@@ -480,22 +467,8 @@ export default function ProfilePage() {
                   )}
                 </p>
               </div>
-              <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                <button
-                  onClick={() => setShowNoteModal(true)}
-                  aria-label="Food for thought note"
-                  title="Food for thought"
-                  className="p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
-                  </svg>
-                </button>
-                <AttendanceControl discussion={nextDiscussion} />
-              </div>
             </div>
-          </div>
+          </Link>
         </>
       )}
 
@@ -619,12 +592,6 @@ export default function ProfilePage() {
       <ReadingLogModal
         isOpen={showReadingLogModal}
         onClose={() => setShowReadingLogModal(false)}
-      />
-      <DiscussionNoteModal
-        isOpen={showNoteModal}
-        onClose={() => setShowNoteModal(false)}
-        discussion={nextDiscussion}
-        onError={() => {}}
       />
     </div>
   )

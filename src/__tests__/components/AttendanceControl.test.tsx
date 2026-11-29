@@ -1,250 +1,66 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import AttendanceControl from '../../components/AttendanceControl'
-import { mockDiscussion, mockAdminMember } from '../utils/mocks'
 import type { AttendanceRoster } from '../../types'
 
-const mockInvokeFunction = vi.fn()
-
-vi.mock('../../supabase', () => ({
-  invokeFunction: (...args: unknown[]) => mockInvokeFunction(...args),
-}))
-
-vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ member: mockAdminMember }),
-}))
-
-const rosterWithNoResponse: AttendanceRoster = {
-  responses: [],
-  my_status: null,
+const roster = (my_status: AttendanceRoster['my_status']): AttendanceRoster => ({
+  my_status,
+  responses: my_status ? [{ member_id: 1, name: 'Admin User', status: my_status }] : [],
   total_members: 3,
-}
-
-const rosterWithResponses: AttendanceRoster = {
-  responses: [
-    { member_id: mockAdminMember.id, name: mockAdminMember.name, status: 'yes' },
-    { member_id: 2, name: 'Bob', status: 'no' },
-    { member_id: 3, name: 'Carol', status: 'maybe' },
-  ],
-  my_status: 'yes',
-  total_members: 3,
-}
+})
 
 describe('AttendanceControl', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
+  it('renders the three answers, none pressed when unanswered', () => {
+    render(<AttendanceControl roster={roster(null)} onChange={vi.fn()} />)
+
+    for (const name of [/rsvp yes/i, /rsvp maybe/i, /rsvp no/i]) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
+    }
   })
 
-  describe('Loading / empty state', () => {
-    it('renders nothing while roster has not loaded', () => {
-      mockInvokeFunction.mockReturnValue(new Promise(() => {})) // never resolves
-      const { container } = render(<AttendanceControl discussion={mockDiscussion} />)
-      expect(container.firstChild).toBeNull()
-    })
+  it('marks the current answer as pressed', () => {
+    render(<AttendanceControl roster={roster('maybe')} onChange={vi.fn()} />)
 
-    it('renders nothing when the fetch returns an error', async () => {
-      mockInvokeFunction.mockResolvedValue({ data: null, error: new Error('fail') })
-      const { container } = render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(container.firstChild).toBeNull()
-      })
-    })
+    expect(screen.getByRole('button', { name: /rsvp maybe/i })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  describe('Rendering with roster data', () => {
-    beforeEach(() => {
-      mockInvokeFunction.mockResolvedValue({ data: rosterWithResponses, error: null })
-    })
+  it('reports a new answer', async () => {
+    const onChange = vi.fn()
+    render(<AttendanceControl roster={roster('no')} onChange={onChange} />)
 
-    it('renders the three RSVP buttons', async () => {
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp yes/i })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /rsvp maybe/i })).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /rsvp no/i })).toBeInTheDocument()
-      })
-    })
+    await userEvent.click(screen.getByRole('button', { name: /rsvp yes/i }))
 
-    it('shows correct counts in the stats row', async () => {
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(screen.getByText(/1 yes/i)).toBeInTheDocument()
-        expect(screen.getByText(/1 no/i)).toBeInTheDocument()
-        expect(screen.getByText(/1 maybe/i)).toBeInTheDocument()
-      })
-    })
-
-    it('no button is pressed when my_status is null', async () => {
-      mockInvokeFunction.mockResolvedValue({ data: rosterWithNoResponse, error: null })
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'false')
-        expect(screen.getByRole('button', { name: /rsvp maybe/i })).toHaveAttribute('aria-pressed', 'false')
-        expect(screen.getByRole('button', { name: /rsvp no/i })).toHaveAttribute('aria-pressed', 'false')
-      })
-    })
-
-    it('marks the correct button as pressed when my_status is set', async () => {
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByRole('button', { name: /rsvp maybe/i })).toHaveAttribute('aria-pressed', 'false')
-        expect(screen.getByRole('button', { name: /rsvp no/i })).toHaveAttribute('aria-pressed', 'false')
-      })
-    })
+    expect(onChange).toHaveBeenCalledWith('yes')
   })
 
-  describe('Interactions', () => {
-    it('POSTs and optimistically selects a status, incrementing the count', async () => {
-      const user = userEvent.setup()
-      mockInvokeFunction
-        .mockResolvedValueOnce({ data: rosterWithNoResponse, error: null }) // GET
-        .mockResolvedValue({ data: null, error: null })                      // POST
+  it('reports null when the current answer is selected again', async () => {
+    const onChange = vi.fn()
+    render(<AttendanceControl roster={roster('yes')} onChange={onChange} />)
 
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp yes/i }))
+    await userEvent.click(screen.getByRole('button', { name: /rsvp yes/i }))
 
-      expect(screen.getByText(/0 yes/i)).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /rsvp yes/i }))
-
-      expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'true')
-      expect(screen.getByText(/1 yes/i)).toBeInTheDocument()
-      expect(mockInvokeFunction).toHaveBeenCalledWith(
-        'discussion-attendance',
-        expect.objectContaining({ method: 'POST', body: expect.objectContaining({ status: 'yes' }) })
-      )
-    })
-
-    it('DELETEs (clears) when the already-selected status is clicked again, decrementing the count', async () => {
-      const user = userEvent.setup()
-      mockInvokeFunction
-        .mockResolvedValueOnce({
-          data: {
-            responses: [{ member_id: mockAdminMember.id, name: mockAdminMember.name, status: 'yes' }],
-            my_status: 'yes',
-            total_members: 3,
-          },
-          error: null,
-        })
-        .mockResolvedValue({ data: null, error: null }) // DELETE
-
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp yes/i }))
-
-      expect(screen.getByText(/1 yes/i)).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /rsvp yes/i }))
-
-      expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'false')
-      expect(screen.getByText(/0 yes/i)).toBeInTheDocument()
-      expect(mockInvokeFunction).toHaveBeenCalledWith(
-        expect.stringContaining('discussion-attendance'),
-        expect.objectContaining({ method: 'DELETE' })
-      )
-    })
-
-    it('switches status and updates counts when a different option is clicked', async () => {
-      const user = userEvent.setup()
-      mockInvokeFunction
-        .mockResolvedValueOnce({
-          data: {
-            responses: [{ member_id: mockAdminMember.id, name: mockAdminMember.name, status: 'yes' }],
-            my_status: 'yes',
-            total_members: 3,
-          },
-          error: null,
-        })
-        .mockResolvedValue({ data: null, error: null }) // POST
-
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp yes/i }))
-
-      expect(screen.getByText(/1 yes/i)).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /rsvp maybe/i }))
-
-      expect(screen.getByText(/0 yes/i)).toBeInTheDocument()
-      expect(screen.getByText(/1 maybe/i)).toBeInTheDocument()
-    })
-
-    it('rolls back the optimistic update when POST fails', async () => {
-      const user = userEvent.setup()
-      mockInvokeFunction
-        .mockResolvedValueOnce({ data: rosterWithNoResponse, error: null })    // GET
-        .mockResolvedValue({ data: null, error: new Error('server error') })   // POST fails
-
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp yes/i }))
-
-      await user.click(screen.getByRole('button', { name: /rsvp yes/i }))
-
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp yes/i })).toHaveAttribute('aria-pressed', 'false')
-        expect(screen.getByText(/0 yes/i)).toBeInTheDocument()
-      })
-    })
-
-    it('rolls back the optimistic update when DELETE fails', async () => {
-      const user = userEvent.setup()
-      mockInvokeFunction
-        .mockResolvedValueOnce({
-          data: {
-            responses: [{ member_id: mockAdminMember.id, name: mockAdminMember.name, status: 'maybe' }],
-            my_status: 'maybe',
-            total_members: 3,
-          },
-          error: null,
-        })
-        .mockResolvedValue({ data: null, error: new Error('server error') })
-
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp maybe/i }))
-
-      await user.click(screen.getByRole('button', { name: /rsvp maybe/i }))
-
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp maybe/i })).toHaveAttribute('aria-pressed', 'true')
-        expect(screen.getByText(/1 maybe/i)).toBeInTheDocument()
-      })
-    })
+    expect(onChange).toHaveBeenCalledWith(null)
   })
 
-  describe('Disabled state', () => {
-    beforeEach(() => {
-      mockInvokeFunction.mockResolvedValue({ data: rosterWithResponses, error: null })
-    })
+  it('makes no calls of its own', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(<AttendanceControl roster={roster(null)} onChange={vi.fn()} />)
 
-    it('renders RSVP buttons as disabled when disabled is true', async () => {
-      render(<AttendanceControl discussion={mockDiscussion} disabled />)
-      await waitFor(() => {
-        expect(screen.getByRole('button', { name: /rsvp yes/i })).toBeDisabled()
-        expect(screen.getByRole('button', { name: /rsvp maybe/i })).toBeDisabled()
-        expect(screen.getByRole('button', { name: /rsvp no/i })).toBeDisabled()
-      })
-    })
+    await userEvent.click(screen.getByRole('button', { name: /rsvp maybe/i }))
 
-    it('does not call invokeFunction to update RSVP when disabled', async () => {
-      const user = userEvent.setup()
-      render(<AttendanceControl discussion={mockDiscussion} disabled />)
-      await waitFor(() => screen.getByRole('button', { name: /rsvp maybe/i }))
-
-      mockInvokeFunction.mockClear()
-      await user.click(screen.getByRole('button', { name: /rsvp maybe/i }))
-
-      expect(mockInvokeFunction).not.toHaveBeenCalled()
-      expect(screen.getByRole('button', { name: /rsvp maybe/i })).toHaveAttribute('aria-pressed', 'false')
-    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
   })
 
-  describe('Fetch uses the correct discussion id', () => {
-    it('calls GET with the discussion id from props', async () => {
-      mockInvokeFunction.mockResolvedValue({ data: rosterWithNoResponse, error: null })
-      render(<AttendanceControl discussion={mockDiscussion} />)
-      await waitFor(() => {
-        expect(mockInvokeFunction).toHaveBeenCalledWith(
-          expect.stringContaining(mockDiscussion.id),
-          expect.objectContaining({ method: 'GET' })
-        )
-      })
-    })
+  it('disables every answer when disabled', async () => {
+    const onChange = vi.fn()
+    render(<AttendanceControl roster={roster(null)} onChange={onChange} disabled />)
+
+    const yes = screen.getByRole('button', { name: /rsvp yes/i })
+    expect(yes).toBeDisabled()
+    await userEvent.click(yes)
+    expect(onChange).not.toHaveBeenCalled()
   })
 })

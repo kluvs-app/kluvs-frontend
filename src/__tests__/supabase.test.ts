@@ -27,7 +27,7 @@ vi.mock('@supabase/supabase-js', async (importOriginal) => {
 })
 
 // Import after mock is set up
-const { invokeFunction, getAvatarUrl } = await import('../supabase')
+const { invokeFunction, getAvatarUrl, FunctionError } = await import('../supabase')
 const { VERSION } = await import('../version')
 
 const CLIENT_HEADER = { 'X-Kluvs-Client': `web/${VERSION}` }
@@ -146,6 +146,20 @@ describe('invokeFunction', () => {
 
     expect(mockInvoke).toHaveBeenCalledOnce()
     expect(result.error).toBe(auth401)
+  })
+
+  it('unwraps the backend error body and keeps the HTTP status', async () => {
+    const notFound = new FunctionsHttpError({
+      status: 404,
+      json: () => Promise.resolve({ success: false, error: 'Discussion not found' }),
+    } as unknown as Response)
+    mockInvoke.mockResolvedValue({ data: null, error: notFound })
+
+    const result = await invokeFunction('discussion?id=missing', { method: 'GET' })
+
+    expect(result.error).toBeInstanceOf(FunctionError)
+    expect(result.error?.message).toBe('Discussion not found')
+    expect((result.error as InstanceType<typeof FunctionError>).status).toBe(404)
   })
 })
 

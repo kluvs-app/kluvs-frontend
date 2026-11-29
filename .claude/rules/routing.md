@@ -24,6 +24,7 @@ paths:
 | `/clubs` | `ClubsPage` | protected |
 | `/clubs/new` | `ClubsPage openNewModal` | protected |
 | `/clubs/:slug` | `ClubDetailPage` | protected |
+| `/clubs/:slug/discussions/:discussionId` | `DiscussionPage` | protected |
 | `/books` | `BooksPage` | protected |
 | `*` | redirects to `/me` | |
 

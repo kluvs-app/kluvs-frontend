@@ -1,11 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { invokeFunction } from '../supabase'
 import type { Club, ClubMember, Discussion, ReadingProgress, SessionUpdateResponse, UserRole } from '../types'
 import EditBookModal from '../components/modals/EditBookModal'
 import NewSessionModal from '../components/modals/NewSessionModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
-import DiscussionNoteModal from '../components/modals/DiscussionNoteModal'
 import MemberModal from '../components/modals/MemberModal'
 import AddMemberModal from '../components/modals/AddMemberModal'
 import DeleteMemberModal from '../components/modals/DeleteMemberModal'
@@ -13,7 +12,6 @@ import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
 import DeleteClubModal from '../components/modals/DeleteClubModal'
 import DiscordIcon from '../components/icons/DiscordIcon'
 import EditClubModal from '../components/modals/EditClubModal'
-import AddClubModal from '../components/modals/AddClubModal'
 import ShareClubModal from '../components/modals/ShareClubModal'
 import EndSessionModal from '../components/modals/EndSessionModal'
 import EditSessionModal from '../components/modals/EditSessionModal'
@@ -25,6 +23,7 @@ import KluvsSpinner from '../components/KluvsSpinner'
 import BookCover from '../components/ui/BookCover'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
 import KebabMenu from '../components/ui/KebabMenu'
+import ClubListPane from '../components/layout/ClubListPane'
 import AvatarStack from '../components/ui/AvatarStack'
 import MemberBadge from '../components/MemberBadge'
 import DiscussionsTimeline from '../components/DiscussionsTimeline'
@@ -82,7 +81,6 @@ export default function ClubDetailPage() {
   const serverId = memberClub?.server_id ?? ''
 
   const [club, setClub] = useState<Club | null>(null)
-  const [sidebarClubs, setSidebarClubs] = useState<Record<string, Club>>({})
 
   const [loading, setLoading] = useState(true)
   const [clubLoading, setClubLoading] = useState(false)
@@ -100,8 +98,6 @@ export default function ClubDetailPage() {
   const [editingDiscussion, setEditingDiscussion] = useState<Discussion | null>(null)
   const [showDeleteDiscussionModal, setShowDeleteDiscussionModal] = useState(false)
   const [discussionToDelete, setDiscussionToDelete] = useState<Discussion | null>(null)
-  const [showDiscussionNoteModal, setShowDiscussionNoteModal] = useState(false)
-  const [discussionForNote, setDiscussionForNote] = useState<Discussion | null>(null)
   const [showEditClubModal, setShowEditClubModal] = useState(false)
   const [showDeleteClubModal, setShowDeleteClubModal] = useState(false)
   const [clubToDelete, setClubToDelete] = useState<{ id: string; name: string } | null>(null)
@@ -110,35 +106,12 @@ export default function ClubDetailPage() {
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null)
   const [showDeleteMemberModal, setShowDeleteMemberModal] = useState(false)
   const [memberToDelete, setMemberToDelete] = useState<ClubMember | null>(null)
-  const [showAddClubModal, setShowAddClubModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
 
   const [showEndSessionModal, setShowEndSessionModal] = useState(false)
   const [showEditSessionModal, setShowEditSessionModal] = useState(false)
   const [togglingMemberId, setTogglingMemberId] = useState<number | null>(null)
   const [sessionProgress, setSessionProgress] = useState<ReadingProgress | null>(null)
-
-  // Track which club IDs have been fetched for the sidebar to avoid duplicate requests
-  const sidebarFetchedRef = useRef(new Set<string>())
-
-  // Sync the active club into the sidebar map whenever it changes
-  useEffect(() => {
-    if (club) setSidebarClubs(prev => ({ ...prev, [club.id]: club }))
-  }, [club])
-
-  // Pre-fetch all other clubs so the sidebar is always fully populated
-  useEffect(() => {
-    const clubs = member?.clubs ?? []
-    for (const c of clubs) {
-      if (sidebarFetchedRef.current.has(c.id)) continue
-      sidebarFetchedRef.current.add(c.id)
-      invokeFunction<Club>(`club?id=${encodeURIComponent(c.id)}`, { method: 'GET' })
-        .then(({ data }) => {
-          if (data) setSidebarClubs(prev => ({ ...prev, [c.id]: data }))
-        })
-        .catch(() => {})
-    }
-  }, [member?.clubs])
 
   // Persist last-visited club slug
   useEffect(() => {
@@ -235,10 +208,6 @@ export default function ClubDetailPage() {
     setDiscussionToDelete(d)
     setShowDeleteDiscussionModal(true)
   }
-  const handleOpenNote = (d: Discussion) => {
-    setDiscussionForNote(d)
-    setShowDiscussionNoteModal(true)
-  }
   const handleAddMember = () => {
     setShowAddMemberModal(true)
   }
@@ -317,8 +286,6 @@ export default function ClubDetailPage() {
 
   const clubMembers = club.members
 
-  const clubs = member?.clubs ?? []
-
   return (
     <>
       {/* Action errors (e.g. a failed member removal). Sits above modals (z-50) so it is
@@ -340,81 +307,7 @@ export default function ClubDetailPage() {
       )}
       {/* Desktop split-view: lg+ only */}
       <div className="hidden lg:grid lg:grid-cols-[minmax(280px,22%)_1fr] h-screen bg-[var(--color-bg)] overflow-hidden">
-        {/* Left rail */}
-        <div className="border-r border-[var(--color-divider)] overflow-y-auto bg-[var(--color-bg)]">
-          {/* Rail header */}
-          <div className="border-b border-[var(--color-divider)] px-6 py-[18px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                YOUR CLUBS
-              </span>
-              <button
-                onClick={() => setShowAddClubModal(true)}
-                className="inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]"
-                title="Add club"
-                aria-label="Add club"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">add</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Club rows */}
-          <div className="divide-y divide-[var(--color-divider)]">
-            {clubs.map((c) => {
-              const isActive = c.id === club.id
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    navigate(`/clubs/${c.id}`, { replace: true })
-                  }}
-                  className={[
-                    'w-full text-left px-6 py-3.5 border-l-[3px] transition-colors duration-[120ms] relative',
-                    isActive
-                      ? 'border-l-primary bg-[rgba(209,109,48,0.06)]'
-                      : 'border-l-transparent hover:bg-[var(--color-bg-elevated)]',
-                  ].join(' ')}
-                >
-                  {/* Club name + role */}
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <p className="t-title-m text-[var(--color-text-primary)] truncate">
-                      {c.name}
-                    </p>
-                    <RoleEyebrow role={c.role} />
-                  </div>
-
-                  {/* Book reading */}
-                  {sidebarClubs[c.id]?.active_session?.book.title && (
-                    <p className="t-title-s t-feature text-[var(--color-text-secondary)] truncate mb-2">
-                      {sidebarClubs[c.id].active_session!.book.title}
-                    </p>
-                  )}
-
-                  {/* Members + next date */}
-                  {sidebarClubs[c.id]?.members ? (
-                    <div className="t-eyebrow flex items-center justify-between text-[var(--color-text-secondary)]">
-                      <div>{sidebarClubs[c.id].members.length} MEMBERS</div>
-                      {(() => {
-                        const next = sidebarClubs[c.id].active_session?.discussions.find((d) => !isPast(d.scheduled_at))
-                        if (!next?.scheduled_at) return null
-                        const parsedDate = parseScheduledAt(next.scheduled_at)
-                        if (isNaN(parsedDate.getTime())) return null
-                        return (
-                          <div>
-                            NEXT · {parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </div>
-                        )
-                      })()}
-                    </div>
-                  ) : (
-                    <div className="t-fine-print text-[var(--color-text-secondary)]">—</div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <ClubListPane activeClub={club} onError={setError} />
 
         {/* Right detail pane */}
         <div className="overflow-y-auto flex flex-col">
@@ -633,7 +526,6 @@ export default function ClubDetailPage() {
                       onAddDiscussion={handleAddDiscussion}
                       onEditDiscussion={handleEditDiscussion}
                       onDeleteDiscussion={handleDeleteDiscussion}
-                      onOpenNote={handleOpenNote}
                     />
 
                     {/* Members section (right column of grid) */}
@@ -1027,7 +919,6 @@ Invite
               onAddDiscussion={handleAddDiscussion}
               onEditDiscussion={handleEditDiscussion}
               onDeleteDiscussion={handleDeleteDiscussion}
-              onOpenNote={handleOpenNote}
               onStartSession={() => setShowNewSessionModal(true)}
             />
           ) : mobileTab === 'members' ? (
@@ -1147,15 +1038,6 @@ Invite
         onDiscussionDeleted={refreshClub}
         onError={setError}
       />
-      <DiscussionNoteModal
-        isOpen={showDiscussionNoteModal}
-        onClose={() => {
-          setShowDiscussionNoteModal(false)
-          setDiscussionForNote(null)
-        }}
-        discussion={discussionForNote}
-        onError={setError}
-      />
       <EditClubModal
         isOpen={showEditClubModal}
         onClose={() => setShowEditClubModal(false)}
@@ -1178,15 +1060,6 @@ Invite
         selectedServer={serverId}
         selectedClub={club}
         onClubDeleted={() => { refreshMemberData(); navigate('/clubs', { replace: true }) }}
-        onError={setError}
-      />
-      <AddClubModal
-        isOpen={showAddClubModal}
-        onClose={() => setShowAddClubModal(false)}
-        onClubCreated={() => {
-          setShowAddClubModal(false)
-          refreshMemberData()
-        }}
         onError={setError}
       />
       <ShareClubModal
