@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '../utils/test-utils'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import ClubLayout from '../../pages/ClubLayout'
 import DiscussionPage from '../../pages/DiscussionPage'
 import { FunctionError } from '../../supabase'
 import type { DiscussionDetail } from '../../types'
@@ -98,11 +99,15 @@ beforeEach(async () => {
   })
 })
 
-function renderPage(path = '/clubs/club-1/discussions/discussion-1') {
+function renderPage(path = '/clubs/club-1/discussions/discussion-1', from?: string) {
+  // With `from`, the page is opened from another in-app page, so there is history to go back to
+  const entries = from ? [from, path] : [path]
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
       <Routes>
-        <Route path="/clubs/:slug/discussions/:discussionId" element={<DiscussionPage />} />
+        <Route path="/clubs/:slug" element={<ClubLayout />}>
+          <Route path="discussions/:discussionId" element={<DiscussionPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>
   )
@@ -112,11 +117,17 @@ const endpoints = () => mockSupabase.functions.invoke.mock.calls.map(([e]: [stri
 
 describe('DiscussionPage', () => {
   describe('Loading', () => {
-    it('shows the spinner while loading', () => {
-      mockSupabase.functions.invoke.mockImplementation(() => new Promise(() => {}))
+    it('shows the spinner in the content pane while the discussion loads', async () => {
+      mockSupabase.functions.invoke.mockImplementation((endpoint: string) => {
+        if (endpoint.includes('member?user_id=')) return Promise.resolve({ data: signedInMember, error: null })
+        if (endpoint.startsWith('club?id=')) return Promise.resolve({ data: mockClub, error: null })
+        if (endpoint.startsWith('discussion?id=')) return new Promise(() => {})
+        return Promise.resolve({ data: null, error: null })
+      })
       renderPage()
-      expect(screen.getByText(/loading discussion/i)).toBeInTheDocument()
+      expect(await screen.findByText(/loading discussion/i)).toBeInTheDocument()
     })
+
 
     it('loads the discussion with one GET /discussion call and renders details, attendance and notes', async () => {
       renderPage()
@@ -151,13 +162,38 @@ describe('DiscussionPage', () => {
       expect(await screen.findByRole('textbox', { name: /my notes/i })).toHaveValue('Bring snacks')
     })
 
-    it('sets the mobile top bar back to the club', async () => {
+    it('sets the mobile top bar back to the club when opened directly', async () => {
       renderPage()
       await waitFor(() => expect(mockSetTopBar).toHaveBeenCalledWith({
         title: mockDiscussion.title,
         backLabel: mockClub.name,
-        backPath: '/clubs/club-1',
+        onBack: expect.any(Function),
       }))
+    })
+
+    it('labels the mobile top bar back as Back when opened from another page', async () => {
+      renderPage(undefined, '/me')
+      await waitFor(() => expect(mockSetTopBar).toHaveBeenCalledWith({
+        title: mockDiscussion.title,
+        backLabel: 'Back',
+        onBack: expect.any(Function),
+      }))
+    })
+  })
+
+  describe('Back', () => {
+    it('goes back in history when opened from another page', async () => {
+      const user = userEvent.setup()
+      renderPage(undefined, '/me')
+      await user.click(await screen.findByRole('button', { name: 'Back' }))
+      expect(mockNavigate).toHaveBeenCalledWith(-1)
+    })
+
+    it('goes to the club when there is no history (a shared link)', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: 'Back' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/clubs/club-1')
     })
   })
 

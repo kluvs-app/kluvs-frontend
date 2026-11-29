@@ -8,7 +8,7 @@ import RoleEyebrow from '../ui/RoleEyebrow'
 import AddClubModal from '../modals/AddClubModal'
 
 interface ClubListPaneProps {
-  /** The club shown in the content pane; its row is selected. The page loads it, so the pane doesn't. */
+  /** The club shown in the content pane; its row is selected. ClubLayout loads it, so the pane doesn't. */
   activeClub: Club
   onError: (message: string) => void
 }

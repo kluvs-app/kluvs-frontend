@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '../utils/test-utils'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import ClubLayout from '../../pages/ClubLayout'
 import ClubDetailPage from '../../pages/ClubDetailPage'
 import { mockAdminMember, mockRegularMember, mockClub, mockServer } from '../utils/mocks'
 
@@ -139,7 +140,9 @@ function renderDetail(slug = 'club-1') {
   return render(
     <MemoryRouter initialEntries={[`/clubs/${slug}`]}>
       <Routes>
-        <Route path="/clubs/:slug" element={<ClubDetailPage />} />
+        <Route path="/clubs/:slug" element={<ClubLayout />}>
+          <Route index element={<ClubDetailPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>
   )

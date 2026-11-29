@@ -1,15 +1,15 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { invokeFunction, FunctionError } from '../supabase'
-import type { Club, DiscussionAttendanceRecord, DiscussionDetail, RsvpStatus } from '../types'
+import type { DiscussionAttendanceRecord, DiscussionDetail, RsvpStatus } from '../types'
 import { useAuth } from '../contexts/AuthContext'
 import { useMobileTopBar } from '../contexts/MobileTopBarContext'
+import { useClubOutlet } from '../contexts/ClubOutletContext'
 import { isPast, parseScheduledAt } from '../utils/dates'
 import { toAttendancePeople } from '../utils/attendance'
 import KluvsSpinner from '../components/KluvsSpinner'
 import KebabMenu from '../components/ui/KebabMenu'
 import ErrorState from '../components/ui/ErrorState'
-import ClubListPane from '../components/layout/ClubListPane'
 import AttendanceCard from '../components/AttendanceCard'
 import AttendanceColumn from '../components/AttendanceColumn'
 import DiscussionNotesField from '../components/DiscussionNotesField'
@@ -44,13 +44,14 @@ function formatWhen(scheduledAt: string): string {
 export default function DiscussionPage() {
   const { slug, discussionId } = useParams<{ slug: string; discussionId: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { member, isOnline } = useAuth()
   const { setTopBar, resetTopBar } = useMobileTopBar()
+  const { club, refreshClub, setError } = useClubOutlet()
 
   const [discussion, setDiscussion] = useState<DiscussionDetail | null>(null)
-  const [club, setClub] = useState<Club | null>(null)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [showRosterModal, setShowRosterModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -60,13 +61,12 @@ export default function DiscussionPage() {
     if (!slug || !discussionId) return
     try {
       setLoading(true)
-      setError(null)
-      const [discussionResult, clubResult] = await Promise.all([
-        invokeFunction<DiscussionDetail>(`discussion?id=${encodeURIComponent(discussionId)}`, { method: 'GET' }),
-        invokeFunction<Club>(`club?id=${encodeURIComponent(slug)}`, { method: 'GET' }),
-      ])
-      if (discussionResult.error) throw discussionResult.error
-      const detail = discussionResult.data
+      setLoadError(null)
+      const { data: detail, error: err } = await invokeFunction<DiscussionDetail>(
+        `discussion?id=${encodeURIComponent(discussionId)}`,
+        { method: 'GET' }
+      )
+      if (err) throw err
       if (!detail) throw new Error('Failed to load discussion')
 
       // The discussion belongs to another club: move to its real address.
@@ -75,15 +75,13 @@ export default function DiscussionPage() {
         return
       }
 
-      if (clubResult.error) throw clubResult.error
       setDiscussion(detail)
-      setClub(clubResult.data)
     } catch (err: unknown) {
       if (err instanceof FunctionError && err.status === 404) {
         navigate(`/clubs/${slug}`, { replace: true })
         return
       }
-      setError(err instanceof Error ? err.message : 'Failed to load discussion')
+      setLoadError(err instanceof Error ? err.message : 'Failed to load discussion')
     } finally {
       setLoading(false)
     }
@@ -108,14 +106,22 @@ export default function DiscussionPage() {
     }
   }
 
-  // Mobile top bar: back to the club
+  // Back returns to wherever the user came from; with no in-app history (a shared link,
+  // a reload) it goes to the club.
+  const hasHistory = location.key !== 'default'
+  const goBack = useCallback(() => {
+    if (hasHistory) navigate(-1)
+    else navigate(`/clubs/${slug}`)
+  }, [hasHistory, navigate, slug])
+
+  // Mobile top bar
   const title = discussion?.title
-  const clubName = club?.name
+  const clubName = club.name
   useEffect(() => {
-    if (!title || !clubName || !slug) return
-    setTopBar({ title, backLabel: clubName, backPath: `/clubs/${slug}` })
+    if (!title) return
+    setTopBar({ title, backLabel: hasHistory ? 'Back' : clubName, onBack: goBack })
     return resetTopBar
-  }, [title, clubName, slug, setTopBar, resetTopBar])
+  }, [title, clubName, hasHistory, goBack, setTopBar, resetTopBar])
 
   // RSVP: patch the attendance in place; roll back if the save fails.
   const handleRsvpChange = async (status: RsvpStatus | null) => {
@@ -161,10 +167,10 @@ export default function DiscussionPage() {
     )
   }
 
-  if (!discussion || !club) {
-    return error ? (
+  if (!discussion) {
+    return loadError ? (
       <main className="px-6">
-        <ErrorState message={error} isNoConnection={!isOnline} onRetry={loadPage} />
+        <ErrorState message={loadError} isNoConnection={!isOnline} onRetry={loadPage} />
       </main>
     ) : null
   }
@@ -176,110 +182,94 @@ export default function DiscussionPage() {
 
   return (
     <>
-      {/* Action errors (a failed RSVP, edit or delete). Sits above modals (z-50). */}
-      {error && (
-        <div
-          role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md flex items-start gap-3 bg-[var(--color-bg-elevated)] border border-danger/40 rounded-card p-4 shadow-lg"
-        >
-          <p className="t-label flex-1 text-danger">{error}</p>
-          <button
-            onClick={() => setError(null)}
-            aria-label="Dismiss error"
-            className="t-body-l text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* lg+: the club list stays beside the content pane; below lg only the pane shows */}
-      <div className="bg-[var(--color-bg)] lg:grid lg:grid-cols-[minmax(280px,22%)_1fr] lg:h-screen lg:overflow-hidden">
-        <ClubListPane activeClub={club} onError={setError} />
-
-        <div className="lg:overflow-y-auto">
-          <div className="px-5 py-5 lg:px-14 lg:pt-10 lg:pb-16 max-w-[1300px] mx-auto">
-            {/* Header (masthead at lg+) */}
-            <header className="pb-5 lg:pb-8 lg:mb-10 lg:border-b lg:border-[var(--color-divider)]">
-              <div className="flex items-center justify-between gap-3 mb-2 lg:mb-3">
-                <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                  {past ? 'Past Discussion' : 'Discussion'}
-                </span>
-                {isAdmin && (
-                  <KebabMenu
-                    items={[
-                      { label: 'Edit', onClick: () => setShowEditModal(true) },
-                      { label: 'Delete', danger: true, onClick: () => setShowDeleteModal(true) },
-                    ]}
-                  />
-                )}
-              </div>
-              <h1 className="t-headline-s lg:t-headline-l text-[var(--color-text-primary)] mb-3 lg:mb-4">
-                {discussion.title}
-              </h1>
-              <ul className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
-                <MetaRow icon={past ? 'check' : 'schedule'}>
-                  <span className="t-body-m text-[var(--color-text-primary)]">
-                    {past ? `Held on ${formatWhen(discussion.scheduled_at)}` : formatWhen(discussion.scheduled_at)}
-                  </span>
-                </MetaRow>
-                {discussion.location && (
-                  <MetaRow icon="location_on">
-                    <span className="t-body-m text-[var(--color-text-primary)] truncate">{discussion.location}</span>
-                  </MetaRow>
-                )}
-                <MetaRow icon="book">
-                  <span className="t-title-s t-feature text-[var(--color-text-primary)] truncate">{discussion.book.title}</span>
-                </MetaRow>
-              </ul>
-            </header>
-
-            <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-14 lg:items-start">
-              {/* Below lg: the attendance card sits between the header and My Notes */}
-              <div className="lg:hidden">
-                <AttendanceCard
-                  roster={discussion.attendance}
-                  people={people}
-                  currentMemberId={currentMemberId}
-                  isPast={past}
-                  onChange={handleRsvpChange}
-                  onOpenRoster={() => setShowRosterModal(true)}
-                />
-              </div>
-
-              {/* Phase 1: a tab-strip-height row stands in for Board / My Notes tabs */}
-              <section aria-labelledby="discussion-my-notes">
-                <div className="h-12 flex items-center border-b border-[var(--color-divider)]">
-                  <h2 id="discussion-my-notes" className="t-eyebrow text-[var(--color-text-secondary)]">
-                    My Notes
-                  </h2>
-                </div>
-                <div className="mt-4 space-y-3">
-                  <p className="t-caption flex items-center gap-1.5">
-                    {/* screen.discussion.lock-icon */}
-                    <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">lock</span>
-                    Only you can see your notes.
-                  </p>
-                  <DiscussionNotesField
-                    key={discussion.id}
-                    discussionId={discussion.id}
-                    initialNote={discussion.my_note}
-                  />
-                </div>
-              </section>
-
-              {/* lg+: the attendance column, sticky while the pane scrolls */}
-              <aside className="hidden lg:block lg:sticky lg:top-10">
-                <AttendanceColumn
-                  roster={discussion.attendance}
-                  people={people}
-                  isPast={past}
-                  onChange={handleRsvpChange}
-                  onOpenRoster={() => setShowRosterModal(true)}
-                />
-              </aside>
-            </div>
+      <div className="px-5 py-5 lg:px-14 lg:pt-10 lg:pb-16 max-w-[1300px] mx-auto">
+        {/* Header (masthead at lg+) */}
+        <header className="pb-5 lg:pb-8 lg:mb-10 lg:border-b lg:border-[var(--color-divider)]">
+          <div className="flex items-center gap-2 mb-2 lg:h-12 lg:-ml-3 lg:mb-3">
+            {/* lg+: the detail top bar's back arrow; below lg the mobile top bar has it */}
+            <button
+              onClick={goBack}
+              aria-label="Back"
+              className="hidden lg:flex items-center justify-center w-10 h-10 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">arrow_back</span>
+            </button>
+            <span className="t-eyebrow flex-1 text-[var(--color-text-secondary)]">
+              {past ? 'Past Discussion' : 'Discussion'}
+            </span>
+            {isAdmin && (
+              <KebabMenu
+                items={[
+                  { label: 'Edit', onClick: () => setShowEditModal(true) },
+                  { label: 'Delete', danger: true, onClick: () => setShowDeleteModal(true) },
+                ]}
+              />
+            )}
           </div>
+          <h1 className="t-headline-s lg:t-headline-l text-[var(--color-text-primary)] mb-3 lg:mb-4">
+            {discussion.title}
+          </h1>
+          <ul className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
+            <MetaRow icon={past ? 'check' : 'schedule'}>
+              <span className="t-body-m text-[var(--color-text-primary)]">
+                {past ? `Held on ${formatWhen(discussion.scheduled_at)}` : formatWhen(discussion.scheduled_at)}
+              </span>
+            </MetaRow>
+            {discussion.location && (
+              <MetaRow icon="location_on">
+                <span className="t-body-m text-[var(--color-text-primary)] truncate">{discussion.location}</span>
+              </MetaRow>
+            )}
+            <MetaRow icon="book">
+              <span className="t-title-s t-feature text-[var(--color-text-primary)] truncate">{discussion.book.title}</span>
+            </MetaRow>
+          </ul>
+        </header>
+
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[1.4fr_1fr] lg:gap-14 lg:items-start">
+          {/* Below lg: the attendance card sits between the header and My Notes */}
+          <div className="lg:hidden">
+            <AttendanceCard
+              roster={discussion.attendance}
+              people={people}
+              currentMemberId={currentMemberId}
+              isPast={past}
+              onChange={handleRsvpChange}
+              onOpenRoster={() => setShowRosterModal(true)}
+            />
+          </div>
+
+          {/* Phase 1: a tab-strip-height row stands in for Board / My Notes tabs */}
+          <section aria-labelledby="discussion-my-notes">
+            <div className="h-12 flex items-center border-b border-[var(--color-divider)]">
+              <h2 id="discussion-my-notes" className="t-eyebrow text-[var(--color-text-secondary)]">
+                My Notes
+              </h2>
+            </div>
+            <div className="mt-4 space-y-3">
+              <p className="t-caption flex items-center gap-1.5">
+                {/* screen.discussion.lock-icon */}
+                <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">lock</span>
+                Only you can see your notes.
+              </p>
+              <DiscussionNotesField
+                key={discussion.id}
+                discussionId={discussion.id}
+                initialNote={discussion.my_note}
+              />
+            </div>
+          </section>
+
+          {/* lg+: the attendance column, sticky while the pane scrolls */}
+          <aside className="hidden lg:block lg:sticky lg:top-10">
+            <AttendanceColumn
+              roster={discussion.attendance}
+              people={people}
+              isPast={past}
+              onChange={handleRsvpChange}
+              onOpenRoster={() => setShowRosterModal(true)}
+            />
+          </aside>
         </div>
       </div>
 
@@ -295,7 +285,11 @@ export default function DiscussionPage() {
             onClose={() => setShowEditModal(false)}
             selectedClub={club}
             editingDiscussion={discussion}
-            onDiscussionSaved={refreshDiscussion}
+            onDiscussionSaved={() => {
+              refreshDiscussion()
+              // The club's timeline shows this discussion too
+              refreshClub()
+            }}
             onError={setError}
           />
           <DeleteDiscussionModal
@@ -303,7 +297,10 @@ export default function DiscussionPage() {
             onClose={() => setShowDeleteModal(false)}
             discussionToDelete={discussion}
             selectedClub={club}
-            onDiscussionDeleted={() => navigate(`/clubs/${club.id}`, { replace: true })}
+            onDiscussionDeleted={() => {
+              navigate(`/clubs/${club.id}`, { replace: true })
+              refreshClub()
+            }}
             onError={setError}
           />
         </>
