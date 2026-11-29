@@ -14,6 +14,7 @@ import DiscussionNoteModal from '../components/modals/DiscussionNoteModal'
 import AttendanceControl from '../components/AttendanceControl'
 import KebabMenu from '../components/ui/KebabMenu'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
+import EmptyState from '../components/ui/EmptyState'
 import { isPast, parseScheduledAt } from '../utils/dates'
 import DiscordIcon from '../components/icons/DiscordIcon'
 
@@ -501,12 +502,13 @@ export default function ProfilePage() {
       {/* ─── Shelf + Clubs ─────────────────────────────────────────────────── */}
 
       {!loading && clubItems.length === 0 && (
-        <div className="pt-10 md:pt-16 flex flex-col items-center text-center gap-5 pb-10">
-          <p className="t-headline-s t-feature" style={{ color: 'var(--color-text-primary)',
-          }}>No clubs yet.</p>
-          <p className="t-body-m" style={{ color: 'var(--color-text-secondary)', maxWidth: 320,
-          }}>You haven't joined any book clubs. Find one and start reading with others.</p>
-          <Link
+        <EmptyState
+          heading="Nothing to track yet."
+          body="Join or start a club and your next read will show up here."
+          illustration="empty-tracking"
+          className="pt-10 md:pt-16 pb-10"
+          compact
+          action={<Link
             to="/clubs"
             className="t-label" style={{ color: COPPER, textDecoration: 'none',
               border: `1px solid ${COPPER}`,
@@ -516,8 +518,8 @@ export default function ProfilePage() {
             }}
             onMouseEnter={e => (e.currentTarget.style.opacity = '0.75')}
             onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
-          >Find a club to join</Link>
-        </div>
+          >Find a club to join</Link>}
+        />
       )}
 
       {(loading || clubItems.length > 0) && (

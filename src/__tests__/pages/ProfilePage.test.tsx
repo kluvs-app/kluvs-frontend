@@ -301,8 +301,8 @@ describe('ProfilePage', () => {
         return Promise.resolve({ data: null, error: null })
       })
       renderPage()
-      await waitFor(() => expect(screen.getByText(/No clubs yet/i)).toBeInTheDocument(), TWO_HOP)
-      expect(screen.getByText(/You haven't joined any book clubs/i)).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByText(/Nothing to track yet/i)).toBeInTheDocument(), TWO_HOP)
+      expect(screen.getByText(/Join or start a club and your next read/i)).toBeInTheDocument()
       expect(screen.getByRole('link', { name: /find a club to join/i })).toBeInTheDocument()
     })
 

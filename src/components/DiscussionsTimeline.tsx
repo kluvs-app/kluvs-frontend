@@ -3,6 +3,7 @@ import type { Club, Discussion } from '../types'
 import KebabMenu from './ui/KebabMenu'
 import AttendanceControl from './AttendanceControl'
 import Button from './ui/Button'
+import EmptyState from './ui/EmptyState'
 
 interface DiscussionsTimelineProps {
   selectedClub: Club
@@ -67,35 +68,26 @@ Add
 
       {/* Empty states */}
       {!selectedClub.active_session ? (
-        <div className="flex flex-col items-center text-center py-6">
-          <p className="t-title-l t-feature text-[var(--color-text-secondary)] mb-4">
-            {isAdmin
-              ? 'Start a session first to schedule discussions.'
-              : 'Discussions will appear here once a session begins.'}
-          </p>
-          {isAdmin && onStartSession && (
-            <Button
-              variant="primary"
-              onClick={onStartSession}
-            >
-              Start Session
-            </Button>
+        <EmptyState
+          heading="Nothing to discuss yet."
+          body={isAdmin
+            ? 'Start a session first to schedule discussions.'
+            : 'Discussions will appear here once a session begins.'}
+          illustration="empty-discussions"
+          action={isAdmin && onStartSession && (
+            <Button variant="primary" onClick={onStartSession}>Start Session</Button>
           )}
-        </div>
+          compact
+        />
       ) : sortedDiscussions.length === 0 ? (
-        <div className="flex flex-col items-center text-center py-6">
-          <p className="t-title-l t-feature text-[var(--color-text-secondary)] mb-5">
-            No discussions scheduled yet.
-          </p>
-          {isAdmin && (
-            <Button
-              variant="primary"
-              onClick={onAddDiscussion}
-            >
-              Schedule Discussion
-            </Button>
+        <EmptyState
+          heading="No discussions scheduled yet."
+          illustration="empty-discussions"
+          action={isAdmin && (
+            <Button variant="primary" onClick={onAddDiscussion}>Schedule Discussion</Button>
           )}
-        </div>
+          compact
+        />
       ) : (
         <div className="space-y-5 lg:space-y-7">
           {sortedDiscussions.map((discussion, idx) => {
