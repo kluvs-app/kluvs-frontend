@@ -5,7 +5,9 @@ import KluvsSpinner from './components/KluvsSpinner'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { APP_DOMAIN_STORAGE_KEY } from './utils/domainNav'
 import ClubsPage from './pages/ClubsPage'
+import ClubLayout from './pages/ClubLayout'
 import ClubDetailPage from './pages/ClubDetailPage'
+import DiscussionPage from './pages/DiscussionPage'
 import ProfilePage from './pages/ProfilePage'
 import BooksPage from './pages/BooksPage'
 import LoginPage from './pages/LoginPage'
@@ -129,7 +131,10 @@ function App() {
                   <Route path="/me" element={<ProfilePage />} />
                   <Route path="/clubs" element={<ClubsPage />} />
                   <Route path="/clubs/new" element={<ClubsPage openNewModal />} />
-                  <Route path="/clubs/:slug" element={<ClubDetailPage />} />
+                  <Route path="/clubs/:slug" element={<ClubLayout />}>
+                    <Route index element={<ClubDetailPage />} />
+                    <Route path="discussions/:discussionId" element={<DiscussionPage />} />
+                  </Route>
                   <Route path="/books" element={<BooksPage />} />
                 </Route>
               </Route>

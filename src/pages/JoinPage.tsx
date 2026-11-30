@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase, invokeFunction } from '../supabase'
+import { supabase, invokeFunction, KLUVS_CLIENT_HEADERS } from '../supabase'
 import Header from '../components/Header'
 import Footer from '../components/Footer'
 import KluvsSpinner from '../components/KluvsSpinner'
 import Button from '../components/ui/Button'
+import EmptyState from '../components/ui/EmptyState'
 
 interface ClubPreview {
   id: string
@@ -84,6 +85,7 @@ export default function JoinPage() {
             headers: {
               apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
               'Content-Type': 'application/json',
+              ...KLUVS_CLIENT_HEADERS,
             },
           }
         )
@@ -210,21 +212,8 @@ export default function JoinPage() {
         ) : error ? (
           (() => {
             const { title, description } = getErrorDisplay(error)
-            return (
-              <div className="max-w-sm w-full text-center">
-                <div
-                  className="rounded-2xl p-8 mb-6"
-                  style={{ background: 'var(--color-bg-raised)', border: '1px solid var(--color-divider)' }}
-                >
-                  <p className="t-headline-s text-[var(--color-text-primary)] mb-3">
-                    {title}
-                  </p>
-                  <p className="t-body-m text-[var(--color-text-secondary)]">
-                    {description}
-                  </p>
-                </div>
-              </div>
-            )
+            // Drawn on the page background, not the invite card: illustrations never sit on a card
+            return <EmptyState heading={title} body={description} illustration="error" compact />
           })()
         ) : clubPreview ? (
           <div className="max-w-sm w-full text-center">

@@ -15,7 +15,7 @@ paths:
 - `invokeFunction` handles three things, so callers don't:
   - it refreshes the session before each call
   - it retries once on a 401
-  - it unwraps the backend's `{ success: false, error }` body into a plain `Error`, so `error.message` is fit to show users ("Already a member").
+  - it unwraps the backend's `{ success: false, error }` body into a `FunctionError` (an `Error` that keeps the HTTP `status`), so `error.message` is fit to show users ("Already a member") and a page can tell a 404 from a 403 (`err instanceof FunctionError && err.status === 404`).
 - Pass `body` as a plain object. Never `JSON.stringify` it.
 - Build query strings with `encodeURIComponent(value)` or `URLSearchParams`. Never interpolate raw values.
 - The spec marks fields the backend always sends as required, and fields it can send as `null` as nullable, so trust the generated types: no defensive `?? []` / `?? ''` on required fields. If a type is looser than the real response, fix the spec upstream (see `codegen.md`); don't cast or paper over it here.

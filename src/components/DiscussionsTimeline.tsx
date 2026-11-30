@@ -1,8 +1,9 @@
+import { Link } from 'react-router-dom'
 import { parseScheduledAt, isPast } from '../utils/dates'
 import type { Club, Discussion } from '../types'
 import KebabMenu from './ui/KebabMenu'
-import AttendanceControl from './AttendanceControl'
 import Button from './ui/Button'
+import EmptyState from './ui/EmptyState'
 
 interface DiscussionsTimelineProps {
   selectedClub: Club
@@ -10,7 +11,6 @@ interface DiscussionsTimelineProps {
   onAddDiscussion: () => void
   onEditDiscussion?: (discussion: Discussion) => void
   onDeleteDiscussion?: (discussion: Discussion) => void
-  onOpenNote?: (discussion: Discussion) => void
   onStartSession?: () => void
 }
 
@@ -20,7 +20,6 @@ export default function DiscussionsTimeline({
   onAddDiscussion,
   onEditDiscussion,
   onDeleteDiscussion,
-  onOpenNote,
   onStartSession,
 }: DiscussionsTimelineProps) {
   const sortedDiscussions = selectedClub.active_session
@@ -67,35 +66,26 @@ Add
 
       {/* Empty states */}
       {!selectedClub.active_session ? (
-        <div className="flex flex-col items-center text-center py-6">
-          <p className="t-title-l t-feature text-[var(--color-text-secondary)] mb-4">
-            {isAdmin
-              ? 'Start a session first to schedule discussions.'
-              : 'Discussions will appear here once a session begins.'}
-          </p>
-          {isAdmin && onStartSession && (
-            <Button
-              variant="primary"
-              onClick={onStartSession}
-            >
-              Start Session
-            </Button>
+        <EmptyState
+          heading="Nothing to discuss yet."
+          body={isAdmin
+            ? 'Start a session first to schedule discussions.'
+            : 'Discussions will appear here once a session begins.'}
+          illustration="empty-discussions"
+          action={isAdmin && onStartSession && (
+            <Button variant="primary" onClick={onStartSession}>Start Session</Button>
           )}
-        </div>
+          compact
+        />
       ) : sortedDiscussions.length === 0 ? (
-        <div className="flex flex-col items-center text-center py-6">
-          <p className="t-title-l t-feature text-[var(--color-text-secondary)] mb-5">
-            No discussions scheduled yet.
-          </p>
-          {isAdmin && (
-            <Button
-              variant="primary"
-              onClick={onAddDiscussion}
-            >
-              Schedule Discussion
-            </Button>
+        <EmptyState
+          heading="No discussions scheduled yet."
+          illustration="empty-discussions"
+          action={isAdmin && (
+            <Button variant="primary" onClick={onAddDiscussion}>Schedule Discussion</Button>
           )}
-        </div>
+          compact
+        />
       ) : (
         <div className="space-y-5 lg:space-y-7">
           {sortedDiscussions.map((discussion, idx) => {
@@ -156,14 +146,17 @@ Add
 
                 {/* Content column */}
                 <div className="flex items-start justify-between gap-2 lg:gap-4 pt-0.5">
-                  <div className="flex-1 min-w-0">
+                  <Link
+                    to={`/clubs/${selectedClub.id}/discussions/${discussion.id}`}
+                    className="flex-1 min-w-0 group"
+                  >
                     {status === 'next' && (
                       <p className="t-eyebrow text-primary mb-1">
                         UP NEXT
                       </p>
                     )}
                     <p className={[
-                      't-feature text-[var(--color-text-primary)]',
+                      't-feature text-[var(--color-text-primary)] group-hover:text-primary transition-colors duration-[120ms]',
                       status === 'next' ? 't-title-l' : 't-title-m lg:t-title-l',
                     ].join(' ')}>
                       {discussion.title}
@@ -179,42 +172,25 @@ Add
                       </svg>
                       {formatTime(discussion.scheduled_at)}
                     </p>
-                  </div>
+                  </Link>
 
-                  <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                    <div className="flex items-center gap-1">
-                      {onOpenNote && (
-                        <button
-                          onClick={() => onOpenNote(discussion)}
-                          disabled={status === 'past'}
-                          aria-label="Food for thought note"
-                          title="Food for thought"
-                          className="p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-[var(--color-text-secondary)]"
-                        >
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z" />
-                          </svg>
-                        </button>
-                      )}
-                      {isAdmin && (
-                        <KebabMenu
-                          items={[
-                            {
-                              label: 'Edit',
-                              onClick: () => onEditDiscussion?.(discussion),
-                            },
-                            {
-                              label: 'Delete',
-                              danger: true,
-                              onClick: () => onDeleteDiscussion?.(discussion),
-                            },
-                          ]}
-                        />
-                      )}
+                  {isAdmin && (
+                    <div className="flex-shrink-0">
+                      <KebabMenu
+                        items={[
+                          {
+                            label: 'Edit',
+                            onClick: () => onEditDiscussion?.(discussion),
+                          },
+                          {
+                            label: 'Delete',
+                            danger: true,
+                            onClick: () => onDeleteDiscussion?.(discussion),
+                          },
+                        ]}
+                      />
                     </div>
-                    <AttendanceControl discussion={discussion} disabled={status === 'past'} />
-                  </div>
+                  )}
                 </div>
               </div>
             )

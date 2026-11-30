@@ -1,4 +1,5 @@
-import type { Server, Club, ClubMember, Member, MemberClub, Session, Discussion, Book } from '../../types'
+import type { Server, Club, ClubMember, Member, MemberClub, Session, Discussion, Book, AttendanceRoster, RsvpStatus } from '../../types'
+import type { AttendancePerson } from '../../utils/attendance'
 import { localPartsToScheduledAt } from '../../utils/dates'
 
 const adminClub1: MemberClub = { id: 'club-1', name: 'Book Lovers Club', discord_channel: 'book-club', server_id: 'server-1', join_policy: 'PRIVATE', role: 'admin', joined_at: '2024-01-01T00:00:00Z' }
@@ -97,8 +98,8 @@ export const mockActiveSession: Session = {
   started_at: '2024-06-01T00:00:00Z',
   ended_at: null,
   members: [
-    { member_id: 1, member_name: 'Alice', is_reading: true },
-    { member_id: 2, member_name: 'Bob', is_reading: false },
+    { member_id: 1, member_name: 'Alice', is_reading: true, joined_at: '2026-01-01T00:00:00Z' },
+    { member_id: 2, member_name: 'Bob', is_reading: false, joined_at: '2026-01-01T00:00:00Z' },
   ],
   discussions: [mockDiscussion, mockDiscussion2],
 }
@@ -194,4 +195,21 @@ export const mockSupabaseRegularUser = {
   app_metadata: {},
   aud: 'authenticated',
   created_at: '2024-01-15T00:00:00Z',
+}
+
+// Attendance
+/** `count` people answering `status`, the first one optionally the current member. */
+export function makePeople(status: RsvpStatus, count: number, startId = 1, firstIsMe = false): AttendancePerson[] {
+  return Array.from({ length: count }, (_, i) => ({
+    memberId: startId + i,
+    name: `Member ${startId + i}`,
+    handle: `@member${startId + i}`,
+    avatarPath: null,
+    status,
+    isMe: firstIsMe && i === 0,
+  }))
+}
+
+export function makeRoster(my_status: RsvpStatus | null = null): AttendanceRoster {
+  return { my_status, responses: [], total_members: 10 }
 }

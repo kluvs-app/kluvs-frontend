@@ -18,16 +18,33 @@ Wire types are generated from the canonical OpenAPI spec in `kluvs-api`. They ar
   - `Member` is `Omit<MemberGetResponse, 'clubs'> & { clubs?: MemberClub[] }` because openapi-typescript renders `allOf` overrides as intersections. Keep that pattern for other `allOf` redefinitions.
 - UI-only types (props, form state, `SearchResult`, …) stay local to their components.
 
+## Try an unreleased spec
+To check the app against a spec before it merges, name a kluvs-api commit or branch:
+
+```bash
+API_SPEC_REF=<sha|branch> npm run api:generate
+npm run type-check
+```
+
+`API_SPEC=<path|url>` takes any other copy of the spec (a local file, for example) and wins over `API_SPEC_REF`. Every run that uses an override prints a warning naming the spec.
+
+**Never commit the generated result.** Restore it with `git restore src/types/api.gen.ts`; the regen PR brings the real update. CI and the regen workflow never set either variable.
+
+## Changing the generator config
+Changing how types are generated (the `openapi-typescript` options in `scripts/generate-api.mjs`) without changing the spec is not a hand-edit. Run `npm run api:generate` against the saved `api/openapi.json` (no `API_SPEC_REF`/`API_SPEC`) and commit the regenerated `src/types/api.gen.ts` in the same PR as the config change and any app code it breaks. One PR to `develop`, no bot regen PR, no stacking. The regen workflow runs from `develop`'s config, so later bot PRs produce the same output.
+
 ## When the spec is wrong
-Fix the backend `@openapi` annotation in `kluvs-backend` (generator: `kluvs-backend/tools/generate-docs.ts`) and let the fix flow through the pipeline. Don't patch the types here.
+The spec is written by hand in `kluvs-api`. Fix it there with a spec PR editing `openapi.json` (track it with `/task-create`), and let the fix flow through the pipeline. Don't patch the types here.
 
 ## The pipeline
-1. A backend release (merge to backend `main`) publishes the spec to `kluvs-api`.
-2. When a spec PR merges to `main` there, `notify-consumers.yml` dispatches `api-spec-updated` to this repo.
-3. `.github/workflows/regenerate-api-types.yml` fetches the spec at that SHA, runs `api:generate`, and opens a PR to `develop` from `chore/regenerate-api-types`.
+This covers spec changes from `kluvs-api` arriving through the bot's regen PR. A generator config change made in this repo follows "Changing the generator config" above instead.
+
+1. API changes start as a spec PR in `kluvs-api`. When it merges to `main` there, `notify-consumers.yml` dispatches `api-spec-updated` to this repo (and to the backend and mobile).
+2. `.github/workflows/regenerate-api-types.yml` fetches the spec at that SHA, runs `api:generate`, and opens a PR to `develop` from `chore/regenerate-api-types`.
    - That branch is a CI force-push target. Never commit manual work there.
    - The PR is opened by the `kluvs-spec-bot` GitHub App, so regular CI (lint, type-check, tests, build) runs on it automatically.
-4. A human reviews and merges it. If type-check fails, the app code needs changing in a separate PR, **stacked on the regen PR**:
+3. A human reviews and merges it. If type-check fails, the app code needs changing in a separate PR, **stacked on the regen PR**:
    - Cut the fix branch from `origin/chore/regenerate-api-types` and open it with `--base chore/regenerate-api-types`, so its diff shows only the app-code fixes.
    - Merge order: squash-merge the regen PR, retarget the fix PR to `develop`, then squash-merge it. The spec update and its fixes land as two consecutive commits.
    - Don't cut the fix branch from `develop` and merge the regen branch into it. That hides the regen PR inside the fix PR.
+4. Don't release app code that calls a new or changed operation until the backend release that implements it is in production.

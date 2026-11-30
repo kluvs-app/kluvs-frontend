@@ -24,6 +24,8 @@ export type Session = Schemas['Session']
 /** A member's participation summary embedded in a session (spec: `SessionParticipantSummary`). */
 export type SessionMember = Schemas['SessionParticipantSummary']
 export type Discussion = Schemas['Discussion']
+/** A discussion with the caller's view of it, as returned by GET /discussion (spec: `DiscussionDetail`). */
+export type DiscussionDetail = Schemas['DiscussionDetail']
 export type DiscussionNote = Schemas['DiscussionNote']
 export type Book = Schemas['Book']
 /** A club within a member's `clubs` list, including the member's per-club role. */
@@ -40,6 +42,7 @@ export type ProgressType = ReadingProgress['progress_type']
 export type ProgressStatus = ReadingProgress['status']
 /** One member's RSVP in a discussion roster (spec: `DiscussionAttendanceRosterEntry`). */
 export type DiscussionAttendance = Schemas['DiscussionAttendanceRosterEntry']
+export type RsvpStatus = DiscussionAttendance['status']
 export type DiscordGuild = Schemas['DiscordGuildWithChannels']
 export type BookVolumeInfo = Schemas['BookVolumeInfo']
 export type AuthorInfo = Schemas['AuthorInfo']
