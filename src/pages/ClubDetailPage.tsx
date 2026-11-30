@@ -1,11 +1,10 @@
-import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { invokeFunction } from '../supabase'
 import type { Club, ClubMember, Discussion, ReadingProgress, SessionUpdateResponse, UserRole } from '../types'
 import EditBookModal from '../components/modals/EditBookModal'
 import NewSessionModal from '../components/modals/NewSessionModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
-import DiscussionNoteModal from '../components/modals/DiscussionNoteModal'
 import MemberModal from '../components/modals/MemberModal'
 import AddMemberModal from '../components/modals/AddMemberModal'
 import DeleteMemberModal from '../components/modals/DeleteMemberModal'
@@ -13,12 +12,12 @@ import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
 import DeleteClubModal from '../components/modals/DeleteClubModal'
 import DiscordIcon from '../components/icons/DiscordIcon'
 import EditClubModal from '../components/modals/EditClubModal'
-import AddClubModal from '../components/modals/AddClubModal'
 import ShareClubModal from '../components/modals/ShareClubModal'
 import EndSessionModal from '../components/modals/EndSessionModal'
 import EditSessionModal from '../components/modals/EditSessionModal'
 import { useAuth } from '../contexts/AuthContext'
 import { useMobileTopBar } from '../contexts/MobileTopBarContext'
+import { useClubOutlet } from '../contexts/ClubOutletContext'
 import { parseLocalDate, parseScheduledAt, isPast } from '../utils/dates'
 import { toUserRole } from '../utils/enums'
 import KluvsSpinner from '../components/KluvsSpinner'
@@ -31,7 +30,6 @@ import DiscussionsTimeline from '../components/DiscussionsTimeline'
 import ProgressRow from '../components/ProgressRow'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
-import ErrorState from '../components/ui/ErrorState'
 import TriggerPill from '../components/ui/TriggerPill'
 
 type MobileTab = 'overview' | 'discussions' | 'members'
@@ -73,24 +71,17 @@ function DiscordIndicator({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
 }
 
 export default function ClubDetailPage() {
-  const { slug } = useParams<{ slug: string }>()
   const navigate = useNavigate()
-  const { member, getRoleForClub, refreshMemberData, isOnline } = useAuth()
+  const { member, getRoleForClub, refreshMemberData } = useAuth()
   const { setTopBar, resetTopBar } = useMobileTopBar()
+  const { club, setClub, refreshClub, clubLoading, setError } = useClubOutlet()
 
-  const memberClub = member?.clubs.find((c) => c.id === slug)
-  const serverId = memberClub?.server_id ?? ''
+  const serverId = member?.clubs.find((c) => c.id === club.id)?.server_id ?? ''
 
-  const [club, setClub] = useState<Club | null>(null)
-  const [sidebarClubs, setSidebarClubs] = useState<Record<string, Club>>({})
-
-  const [loading, setLoading] = useState(true)
-  const [clubLoading, setClubLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [mobileTab, setMobileTab] = useState<MobileTab>('overview')
   const [idCopied, setIdCopied] = useState(false)
 
-  const clubRole = club ? getRoleForClub(club.id) : null
+  const clubRole = getRoleForClub(club.id)
   const isAdmin = clubRole === 'admin' || clubRole === 'owner'
 
   // Modal state
@@ -100,8 +91,6 @@ export default function ClubDetailPage() {
   const [editingDiscussion, setEditingDiscussion] = useState<Discussion | null>(null)
   const [showDeleteDiscussionModal, setShowDeleteDiscussionModal] = useState(false)
   const [discussionToDelete, setDiscussionToDelete] = useState<Discussion | null>(null)
-  const [showDiscussionNoteModal, setShowDiscussionNoteModal] = useState(false)
-  const [discussionForNote, setDiscussionForNote] = useState<Discussion | null>(null)
   const [showEditClubModal, setShowEditClubModal] = useState(false)
   const [showDeleteClubModal, setShowDeleteClubModal] = useState(false)
   const [clubToDelete, setClubToDelete] = useState<{ id: string; name: string } | null>(null)
@@ -110,7 +99,6 @@ export default function ClubDetailPage() {
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null)
   const [showDeleteMemberModal, setShowDeleteMemberModal] = useState(false)
   const [memberToDelete, setMemberToDelete] = useState<ClubMember | null>(null)
-  const [showAddClubModal, setShowAddClubModal] = useState(false)
   const [showShareModal, setShowShareModal] = useState(false)
 
   const [showEndSessionModal, setShowEndSessionModal] = useState(false)
@@ -118,58 +106,12 @@ export default function ClubDetailPage() {
   const [togglingMemberId, setTogglingMemberId] = useState<number | null>(null)
   const [sessionProgress, setSessionProgress] = useState<ReadingProgress | null>(null)
 
-  // Track which club IDs have been fetched for the sidebar to avoid duplicate requests
-  const sidebarFetchedRef = useRef(new Set<string>())
-
-  // Sync the active club into the sidebar map whenever it changes
-  useEffect(() => {
-    if (club) setSidebarClubs(prev => ({ ...prev, [club.id]: club }))
-  }, [club])
-
-  // Pre-fetch all other clubs so the sidebar is always fully populated
-  useEffect(() => {
-    const clubs = member?.clubs ?? []
-    for (const c of clubs) {
-      if (sidebarFetchedRef.current.has(c.id)) continue
-      sidebarFetchedRef.current.add(c.id)
-      invokeFunction<Club>(`club?id=${encodeURIComponent(c.id)}`, { method: 'GET' })
-        .then(({ data }) => {
-          if (data) setSidebarClubs(prev => ({ ...prev, [c.id]: data }))
-        })
-        .catch(() => {})
-    }
-  }, [member?.clubs])
-
-  // Persist last-visited club slug
-  useEffect(() => {
-    if (slug) localStorage.setItem('kluvs:lastClub', slug)
-  }, [slug])
-
   // Set mobile top bar context
-  const clubName = club?.name
+  const clubName = club.name
   useEffect(() => {
-    if (!clubName) return
     setTopBar({ title: clubName, backLabel: 'Clubs', backPath: '/clubs' })
     return resetTopBar
   }, [clubName, setTopBar, resetTopBar])
-
-  // Redirect if this club isn't in the member's list
-  useEffect(() => {
-    if (member && !memberClub) navigate('/clubs', { replace: true })
-  }, [member, memberClub, navigate])
-
-  // Warm up edge functions
-  useEffect(() => {
-    // Fire-and-forget cold-start pings: the response (a 400 for missing params) is never read.
-    invokeFunction<unknown>('session', { method: 'GET' }).catch(() => {})
-    invokeFunction<unknown>('book', { method: 'GET' }).catch(() => {})
-  }, [])
-
-  // Fetch club details whenever slug changes
-  useEffect(() => {
-    if (!slug) return
-    fetchClub(slug)
-  }, [slug, serverId])
 
   // Fetch the current member's reading progress for the active session
   useEffect(() => {
@@ -178,49 +120,7 @@ export default function ClubDetailPage() {
     invokeFunction<ReadingProgress[]>(`progress?session_id=${encodeURIComponent(sessionId)}`, { method: 'GET' })
       .then(({ data }) => setSessionProgress(data?.[0] ?? null))
       .catch(() => {})
-  }, [club?.active_session?.id])
-
-  const fetchClub = async (clubId: string) => {
-    try {
-      setLoading(true)
-      setError(null)
-      const { data, error: err } = await invokeFunction<Club>(
-        `club?id=${encodeURIComponent(clubId)}`,
-        { method: 'GET' }
-      )
-      if (err) throw err
-      setClub(data)
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to fetch club details'
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const refreshClub = async () => {
-    if (!slug) return
-    try {
-      setClubLoading(true)
-      const { data, error: err } = await invokeFunction<Club>(
-        `club?id=${encodeURIComponent(slug)}`,
-        { method: 'GET' }
-      )
-      if (err) throw err
-      setClub(data)
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to refresh club details'
-      )
-    } finally {
-      setClubLoading(false)
-    }
-  }
+  }, [club.active_session?.id])
 
   // Handlers
   const handleAddDiscussion = () => {
@@ -234,10 +134,6 @@ export default function ClubDetailPage() {
   const handleDeleteDiscussion = (d: Discussion) => {
     setDiscussionToDelete(d)
     setShowDeleteDiscussionModal(true)
-  }
-  const handleOpenNote = (d: Discussion) => {
-    setDiscussionForNote(d)
-    setShowDiscussionNoteModal(true)
   }
   const handleAddMember = () => {
     setShowAddMemberModal(true)
@@ -290,414 +186,288 @@ export default function ClubDetailPage() {
     return [...members].sort((a, b) => roleOrder[toUserRole(a.role)] - roleOrder[toUserRole(b.role)])
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24">
-        <div className="text-center">
-          <KluvsSpinner size={64} className="mx-auto" />
-          <p className="t-body-l mt-6 text-[var(--color-text-primary)]">
-            Loading club…
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  if (!club) {
-    return error ? (
-      <main className="px-6">
-        <ErrorState
-          message={error}
-          isNoConnection={!isOnline}
-          onRetry={slug ? () => fetchClub(slug) : undefined}
-        />
-      </main>
-    ) : null
-  }
-
   const clubMembers = club.members
-
-  const clubs = member?.clubs ?? []
+  const nextDiscussion = club.active_session?.discussions.find((d) => !isPast(d.scheduled_at))
 
   return (
     <>
-      {/* Action errors (e.g. a failed member removal). Sits above modals (z-50) so it is
-          visible while the modal that triggered it is still open. */}
-      {error && (
-        <div
-          role="alert"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-md flex items-start gap-3 bg-[var(--color-bg-elevated)] border border-danger/40 rounded-card p-4 shadow-lg"
-        >
-          <p className="t-label flex-1 text-danger">{error}</p>
-          <button
-            onClick={() => setError(null)}
-            aria-label="Dismiss error"
-            className="t-body-l text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-          >
-            ×
-          </button>
-        </div>
-      )}
-      {/* Desktop split-view: lg+ only */}
-      <div className="hidden lg:grid lg:grid-cols-[minmax(280px,22%)_1fr] h-screen bg-[var(--color-bg)] overflow-hidden">
-        {/* Left rail */}
-        <div className="border-r border-[var(--color-divider)] overflow-y-auto bg-[var(--color-bg)]">
-          {/* Rail header */}
-          <div className="border-b border-[var(--color-divider)] px-6 py-[18px]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                YOUR CLUBS
-              </span>
-              <button
-                onClick={() => setShowAddClubModal(true)}
-                className="inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]"
-                title="Add club"
-                aria-label="Add club"
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">add</span>
-              </button>
-            </div>
+      {/* Desktop content pane: lg+ only (ClubLayout puts the club list beside it) */}
+      <div className="hidden lg:block">
+        {clubLoading ? (
+          <div className="py-12 text-center">
+            <KluvsSpinner size={48} className="mx-auto" />
           </div>
-
-          {/* Club rows */}
-          <div className="divide-y divide-[var(--color-divider)]">
-            {clubs.map((c) => {
-              const isActive = c.id === club.id
-              return (
-                <button
-                  key={c.id}
-                  onClick={() => {
-                    navigate(`/clubs/${c.id}`, { replace: true })
-                  }}
-                  className={[
-                    'w-full text-left px-6 py-3.5 border-l-[3px] transition-colors duration-[120ms] relative',
-                    isActive
-                      ? 'border-l-primary bg-[rgba(209,109,48,0.06)]'
-                      : 'border-l-transparent hover:bg-[var(--color-bg-elevated)]',
-                  ].join(' ')}
-                >
-                  {/* Club name + role */}
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <p className="t-title-m text-[var(--color-text-primary)] truncate">
-                      {c.name}
-                    </p>
-                    <RoleEyebrow role={c.role} />
+        ) : (
+          <div className="px-14 pt-10 pb-16 max-w-[1300px] mx-auto">
+            {/* Masthead */}
+            <div className="mb-10 pb-8 border-b border-[var(--color-divider)]">
+              {/* Util row */}
+              <div className="flex items-center justify-between mb-3">
+                <span className="t-eyebrow text-[var(--color-text-secondary)]">
+                  CLUB
+                </span>
+                {isAdmin && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outlined"
+                      onClick={() => setShowShareModal(true)}
+                    >
+                      Share
+                    </Button>
+                    <Button
+                      variant="outlined"
+                      onClick={() => setShowEditClubModal(true)}
+                    >
+                      Edit club
+                    </Button>
                   </div>
-
-                  {/* Book reading */}
-                  {sidebarClubs[c.id]?.active_session?.book.title && (
-                    <p className="t-title-s t-feature text-[var(--color-text-secondary)] truncate mb-2">
-                      {sidebarClubs[c.id].active_session!.book.title}
-                    </p>
-                  )}
-
-                  {/* Members + next date */}
-                  {sidebarClubs[c.id]?.members ? (
-                    <div className="t-eyebrow flex items-center justify-between text-[var(--color-text-secondary)]">
-                      <div>{sidebarClubs[c.id].members.length} MEMBERS</div>
-                      {(() => {
-                        const next = sidebarClubs[c.id].active_session?.discussions.find((d) => !isPast(d.scheduled_at))
-                        if (!next?.scheduled_at) return null
-                        const parsedDate = parseScheduledAt(next.scheduled_at)
-                        if (isNaN(parsedDate.getTime())) return null
-                        return (
-                          <div>
-                            NEXT · {parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </div>
-                        )
-                      })()}
-                    </div>
-                  ) : (
-                    <div className="t-fine-print text-[var(--color-text-secondary)]">—</div>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Right detail pane */}
-        <div className="overflow-y-auto flex flex-col">
-          {/* Detail content */}
-          <div className="flex-1">
-            {clubLoading ? (
-              <div className="py-12 text-center">
-                <KluvsSpinner size={48} className="mx-auto" />
+                )}
               </div>
-            ) : (
-              <div className="px-14 pt-10 pb-16 max-w-[1300px] mx-auto">
-                {/* Masthead */}
-                <div className="mb-10 pb-8 border-b border-[var(--color-divider)]">
-                  {/* Util row */}
-                  <div className="flex items-center justify-between mb-3">
+
+              {/* Club name */}
+              <h1 className="t-headline-l text-[var(--color-text-primary)] mb-3">
+                {club.name}
+              </h1>
+
+              {/* Meta row */}
+              <div className="flex items-center gap-3.5 flex-wrap mb-3">
+                <RoleEyebrow role={clubRole || 'member'} />
+                <span className="inline-block w-1 h-1 rounded-full bg-[var(--color-divider)]" />
+                {club.founded_date && (
+                  <>
                     <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                      CLUB
+                      FOUNDED {parseLocalDate(club.founded_date).getFullYear()}
                     </span>
-                    {isAdmin && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outlined"
-                          onClick={() => setShowShareModal(true)}
-                        >
-                          Share
-                        </Button>
-                        <Button
-                          variant="outlined"
-                          onClick={() => setShowEditClubModal(true)}
-                        >
-                          Edit club
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Club name */}
-                  <h1 className="t-headline-l text-[var(--color-text-primary)] mb-3">
-                    {club.name}
-                  </h1>
-
-                  {/* Meta row */}
-                  <div className="flex items-center gap-3.5 flex-wrap mb-3">
-                    <RoleEyebrow role={clubRole || 'member'} />
                     <span className="inline-block w-1 h-1 rounded-full bg-[var(--color-divider)]" />
-                    {club.founded_date && (
-                      <>
-                        <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                          FOUNDED {parseLocalDate(club.founded_date).getFullYear()}
-                        </span>
-                        <span className="inline-block w-1 h-1 rounded-full bg-[var(--color-divider)]" />
-                      </>
-                    )}
-                    <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                      {clubMembers.length} MEMBERS
-                    </span>
-                  </div>
+                  </>
+                )}
+                <span className="t-eyebrow text-[var(--color-text-secondary)]">
+                  {clubMembers.length} MEMBERS
+                </span>
+              </div>
 
-                  {/* Utility row — admin only */}
-                  {isAdmin && (
-                    <div className="flex items-center gap-2">
-                      <TriggerPill
+              {/* Utility row — admin only */}
+              {isAdmin && (
+                <div className="flex items-center gap-2">
+                  <TriggerPill
  onClick={() => {
-                          navigator.clipboard.writeText(club.id)
-                          setIdCopied(true)
-                          setTimeout(() => setIdCopied(false), 1500)
-                        }}
+                      navigator.clipboard.writeText(club.id)
+                      setIdCopied(true)
+                      setTimeout(() => setIdCopied(false), 1500)
+                    }}
  success={idCopied}
  title="Copy Club ID"
  >
  {idCopied ? 'Copied!' : 'Copy Club ID'}
  </TriggerPill>
-                      <DiscordIndicator club={club} isAdmin={isAdmin} />
-                    </div>
-                  )}
+                  <DiscordIndicator club={club} isAdmin={isAdmin} />
                 </div>
+              )}
+            </div>
 
-                {/* Current session */}
-                <div className="mb-12">
-                  {/* Book / session area */}
-                  {club.active_session ? (
-                    <div className="mb-12 pb-12 border-b border-[var(--color-divider)]">
-                      <div className="grid grid-cols-[128px_1fr] gap-9 mb-6">
-                        {/* Left column: cover */}
-                        <BookCover
-                          imageUrl={club.active_session.book.image_url}
-                          title={club.active_session.book.title || 'Book cover'}
-                          size="lg"
-                        />
+            {/* Current session */}
+            <div className="mb-12">
+              {/* Book / session area */}
+              {club.active_session ? (
+                <div className="mb-12 pb-12 border-b border-[var(--color-divider)]">
+                  <div className="grid grid-cols-[128px_1fr] gap-9 mb-6">
+                    {/* Left column: cover */}
+                    <BookCover
+                      imageUrl={club.active_session.book.image_url}
+                      title={club.active_session.book.title || 'Book cover'}
+                      size="lg"
+                    />
 
-                        {/* Right column: metadata + CTA */}
-                        <div className="flex flex-col justify-between">
-                          <div>
-                            <div className="flex items-center justify-between mb-3.5">
-                              <p className="t-eyebrow text-primary">
-                                ACTIVE SESSION
-                                </p>
-                              {isAdmin && club.active_session.status === 'active' && (
-                                <KebabMenu
-                                  items={[
-                                    { label: 'Edit Session', onClick: () => setShowEditSessionModal(true) },
-                                    { label: 'End Session', onClick: () => setShowEndSessionModal(true) },
-                                  ]}
-                                />
-                              )}
-                            </div>
-                            <h2 className="t-headline-l t-feature text-[var(--color-text-primary)] mb-2">
-                              {club.active_session.book.title || '(Untitled)'}
-                            </h2>
-                            <p className="t-body-l text-[var(--color-text-secondary)]">
-                              {club.active_session.book.author}
+                    {/* Right column: metadata + CTA */}
+                    <div className="flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-3.5">
+                          <p className="t-eyebrow text-primary">
+                            ACTIVE SESSION
                             </p>
-                          </div>
-
-                          {/* Participation row: facepile + count + opt-in/out */}
-                          {(() => {
-                            const readingMembers = (club.active_session.members ?? [])
-                              .filter(sm => sm.is_reading)
-                              .map(sm => clubMembers.find(m => m.id === sm.member_id))
-                              .filter((m): m is ClubMember => m != null)
-                            const sessionMember = member && club.active_session.members
-                              ? club.active_session.members.find(s => s.member_id === member.id)
-                              : undefined
-                            const isReading = sessionMember?.is_reading === true
-                            const showCTA = member && club.active_session.status === 'active'
-                            return (
-                              <div className="flex items-center justify-between gap-3">
-                                {/* Left: facepile + reading count */}
-                                <div className="flex items-center gap-2.5">
-                                  {readingMembers.length > 0 ? (
-                                    <>
-                                      <AvatarStack members={readingMembers} size="sm" currentMemberId={member?.id} />
-                                      <span className="t-fine-print text-[var(--color-text-secondary)]">
-                                        {readingMembers.length} of {clubMembers.length} reading
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <span className="t-fine-print text-[var(--color-text-secondary)]">No participants yet</span>
-                                  )}
-                                </div>
-                                {/* Right: opt-in/out CTA */}
-                                {showCTA && (
-                                  isReading ? (
-                                    <Button
-                                      variant="outlined"
-                                      onClick={() => handleToggleMember(member.id, false)}
-                                      disabled={togglingMemberId === member.id}
-                                    >
-                                      Opt out
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      variant="primary" className="disabled:opacity-50"
-                                      onClick={() => handleToggleMember(member.id, true)}
-                                      disabled={togglingMemberId === member.id}
-                                    >
-                                      Join this Read
-                                    </Button>
-                                  )
-                                )}
-                              </div>
-                            )
-                          })()}
+                          {isAdmin && club.active_session.status === 'active' && (
+                            <KebabMenu
+                              items={[
+                                { label: 'Edit Session', onClick: () => setShowEditSessionModal(true) },
+                                { label: 'End Session', onClick: () => setShowEndSessionModal(true) },
+                              ]}
+                            />
+                          )}
                         </div>
+                        <h2 className="t-headline-l t-feature text-[var(--color-text-primary)] mb-2">
+                          {club.active_session.book.title || '(Untitled)'}
+                        </h2>
+                        <p className="t-body-l text-[var(--color-text-secondary)]">
+                          {club.active_session.book.author}
+                        </p>
                       </div>
 
-                      {/* Personal Progress - Brand new row */}
+                      {/* Participation row: facepile + count + opt-in/out */}
                       {(() => {
+                        const readingMembers = (club.active_session.members ?? [])
+                          .filter(sm => sm.is_reading)
+                          .map(sm => clubMembers.find(m => m.id === sm.member_id))
+                          .filter((m): m is ClubMember => m != null)
                         const sessionMember = member && club.active_session.members
                           ? club.active_session.members.find(s => s.member_id === member.id)
                           : undefined
                         const isReading = sessionMember?.is_reading === true
-                        return isReading && club.active_session.book && (
-                          <div className="mt-8">
-                            <ProgressRow
-                              book={club.active_session.book}
-                              progress={sessionProgress}
-                              sessionId={club.active_session.id}
-                              leftLabel={`${getSessionProgress().completed} of ${getSessionProgress().total} discussions`}
-                              onUpdated={setSessionProgress}
-                            />
+                        const showCTA = member && club.active_session.status === 'active'
+                        return (
+                          <div className="flex items-center justify-between gap-3">
+                            {/* Left: facepile + reading count */}
+                            <div className="flex items-center gap-2.5">
+                              {readingMembers.length > 0 ? (
+                                <>
+                                  <AvatarStack members={readingMembers} size="sm" currentMemberId={member?.id} />
+                                  <span className="t-fine-print text-[var(--color-text-secondary)]">
+                                    {readingMembers.length} of {clubMembers.length} reading
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="t-fine-print text-[var(--color-text-secondary)]">No participants yet</span>
+                              )}
+                            </div>
+                            {/* Right: opt-in/out CTA */}
+                            {showCTA && (
+                              isReading ? (
+                                <Button
+                                  variant="outlined"
+                                  onClick={() => handleToggleMember(member.id, false)}
+                                  disabled={togglingMemberId === member.id}
+                                >
+                                  Opt out
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="primary" className="disabled:opacity-50"
+                                  onClick={() => handleToggleMember(member.id, true)}
+                                  disabled={togglingMemberId === member.id}
+                                >
+                                  Join this Read
+                                </Button>
+                              )
+                            )}
                           </div>
                         )
                       })()}
-
-                      {/* Finished badge */}
-                      {club.active_session.status === 'finished' && (
-                        <div className="mt-4">
-                          <span className="t-eyebrow text-[var(--color-text-secondary)] border border-[var(--color-divider)] px-2.5 py-1 rounded-full">
-                            Session finished
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      heading="Start reading together."
-                      body="Pick a book and kick off your club's first session."
-                      illustration="no-session"
-                      action={isAdmin && (
-                        <Button variant="primary" onClick={() => setShowNewSessionModal(true)}>
-                          Start Session
-                        </Button>
-                      )}
-                      compact
-                      className="mb-12 pb-12 border-b border-[var(--color-divider)]"
-                    />
-                  )}
-
-                  {/* Discussions + Members: two-column layout */}
-                  <div className="grid grid-cols-[1.4fr_1fr] gap-14">
-                    {/* Discussions section */}
-                    <DiscussionsTimeline
-                      selectedClub={club}
-                      isAdmin={isAdmin}
-                      onAddDiscussion={handleAddDiscussion}
-                      onEditDiscussion={handleEditDiscussion}
-                      onDeleteDiscussion={handleDeleteDiscussion}
-                      onOpenNote={handleOpenNote}
-                    />
-
-                    {/* Members section (right column of grid) */}
-                    <div>
-                      <div className="flex items-center justify-between mb-9">
-                        <div className="flex items-center gap-3">
-                          <span className="t-eyebrow text-[var(--color-text-secondary)]">
-                            MEMBERS
-                          </span>
-                          <span className="t-title-s t-feature text-[var(--color-text-secondary)]">
-                            {clubMembers.length}
-                          </span>
-                        </div>
-                        {isAdmin && (
-                          <Button
-                            variant="outlined"
-                            onClick={handleAddMember}
-                          >
-                            <span aria-hidden>+</span>
-Invite
-                          </Button>
-                        )}
-                      </div>
-
-                      {/* Members list */}
-                      <div className="space-y-2.5">
-                        {getSortedMembers(clubMembers).map((clubMember) => {
-                          const isOwn = member?.id != null && member.id === clubMember.id
-
-                          return (
-                            <MemberBadge
-                              key={clubMember.id}
-                              member={clubMember}
-                              isOwn={isOwn}
-                              isAdmin={isAdmin}
-                              readingStatus={clubMember.id != null ? getMemberSessionStatus(clubMember.id) : null}
-                              onEdit={handleEditMember}
-                              onDelete={handleDeleteMember}
-                            />
-                          )
-                        })}
-                      </div>
-
-                      {/* Invite CTA when flying solo */}
-                      {clubMembers.length <= 1 && isAdmin && (
-                        <div className="mt-5 flex flex-col items-center text-center py-4">
-                          <p className="t-title-m t-feature text-[var(--color-text-secondary)] mb-4">
-                            Invite others to get the conversation going.
-                          </p>
-                          <Button
-                            variant="primary"
-                            onClick={handleAddMember}
-                          >
-                            Invite Members
-                          </Button>
-                        </div>
-                      )}
                     </div>
                   </div>
+
+                  {/* Personal Progress - Brand new row */}
+                  {(() => {
+                    const sessionMember = member && club.active_session.members
+                      ? club.active_session.members.find(s => s.member_id === member.id)
+                      : undefined
+                    const isReading = sessionMember?.is_reading === true
+                    return isReading && club.active_session.book && (
+                      <div className="mt-8">
+                        <ProgressRow
+                          book={club.active_session.book}
+                          progress={sessionProgress}
+                          sessionId={club.active_session.id}
+                          leftLabel={`${getSessionProgress().completed} of ${getSessionProgress().total} discussions`}
+                          onUpdated={setSessionProgress}
+                        />
+                      </div>
+                    )
+                  })()}
+
+                  {/* Finished badge */}
+                  {club.active_session.status === 'finished' && (
+                    <div className="mt-4">
+                      <span className="t-eyebrow text-[var(--color-text-secondary)] border border-[var(--color-divider)] px-2.5 py-1 rounded-full">
+                        Session finished
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <EmptyState
+                  heading="Start reading together."
+                  body="Pick a book and kick off your club's first session."
+                  illustration="no-session"
+                  action={isAdmin && (
+                    <Button variant="primary" onClick={() => setShowNewSessionModal(true)}>
+                      Start Session
+                    </Button>
+                  )}
+                  compact
+                  className="mb-12 pb-12 border-b border-[var(--color-divider)]"
+                />
+              )}
+
+              {/* Discussions + Members: two-column layout */}
+              <div className="grid grid-cols-[1.4fr_1fr] gap-14">
+                {/* Discussions section */}
+                <DiscussionsTimeline
+                  selectedClub={club}
+                  isAdmin={isAdmin}
+                  onAddDiscussion={handleAddDiscussion}
+                  onEditDiscussion={handleEditDiscussion}
+                  onDeleteDiscussion={handleDeleteDiscussion}
+                />
+
+                {/* Members section (right column of grid) */}
+                <div>
+                  <div className="flex items-center justify-between mb-9">
+                    <div className="flex items-center gap-3">
+                      <span className="t-eyebrow text-[var(--color-text-secondary)]">
+                        MEMBERS
+                      </span>
+                      <span className="t-title-s t-feature text-[var(--color-text-secondary)]">
+                        {clubMembers.length}
+                      </span>
+                    </div>
+                    {isAdmin && (
+                      <Button
+                        variant="outlined"
+                        onClick={handleAddMember}
+                      >
+                        <span aria-hidden>+</span>
+Invite
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Members list */}
+                  <div className="space-y-2.5">
+                    {getSortedMembers(clubMembers).map((clubMember) => {
+                      const isOwn = member?.id != null && member.id === clubMember.id
+
+                      return (
+                        <MemberBadge
+                          key={clubMember.id}
+                          member={clubMember}
+                          isOwn={isOwn}
+                          isAdmin={isAdmin}
+                          readingStatus={clubMember.id != null ? getMemberSessionStatus(clubMember.id) : null}
+                          onEdit={handleEditMember}
+                          onDelete={handleDeleteMember}
+                        />
+                      )
+                    })}
+                  </div>
+
+                  {/* Invite CTA when flying solo */}
+                  {clubMembers.length <= 1 && isAdmin && (
+                    <div className="mt-5 flex flex-col items-center text-center py-4">
+                      <p className="t-title-m t-feature text-[var(--color-text-secondary)] mb-4">
+                        Invite others to get the conversation going.
+                      </p>
+                      <Button
+                        variant="primary"
+                        onClick={handleAddMember}
+                      >
+                        Invite Members
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Mobile layout: < lg */}
@@ -933,46 +703,33 @@ Invite
                 </div>
               )}
 
-              {/* UP NEXT */}
-              {club.active_session?.discussions && club.active_session.discussions.length > 0 && (
-                <div className="border-t border-b border-[var(--color-divider)] py-4">
+              {/* UP NEXT: opens the next discussion */}
+              {nextDiscussion && (
+                <Link
+                  to={`/clubs/${club.id}/discussions/${nextDiscussion.id}`}
+                  className="group block border-t border-b border-[var(--color-divider)] py-4"
+                >
                   <div className="flex items-baseline justify-between mb-2 gap-2">
                     <p className="t-eyebrow text-primary">
                       UP NEXT
                     </p>
-                    {(() => {
-                      const nextDiscussion = club.active_session.discussions.find(
-                        (d) => !isPast(d.scheduled_at)
-                      )
-                      return nextDiscussion ? (
-                        <p className="t-fine-print text-primary">
-                          {parseScheduledAt(nextDiscussion.scheduled_at).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            weekday: 'short',
-                          }).toUpperCase()}
-                        </p>
-                      ) : null
-                    })()}
+                    <p className="t-fine-print text-primary">
+                      {parseScheduledAt(nextDiscussion.scheduled_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        weekday: 'short',
+                      }).toUpperCase()}
+                    </p>
                   </div>
-                  {(() => {
-                    const nextDiscussion = club.active_session.discussions.find(
-                      (d) => !isPast(d.scheduled_at)
-                    )
-                    return nextDiscussion ? (
-                      <div>
-                        <p className="t-title-m text-[var(--color-text-primary)] mb-1">
-                          {nextDiscussion.title}
-                        </p>
-                        {nextDiscussion.location && (
-                          <p className="t-fine-print text-[var(--color-text-secondary)]">
-                            {nextDiscussion.location}
-                          </p>
-                        )}
-                      </div>
-                    ) : null
-                  })()}
-                </div>
+                  <p className="t-title-m text-[var(--color-text-primary)] group-hover:text-primary transition-colors duration-[120ms] mb-1">
+                    {nextDiscussion.title}
+                  </p>
+                  {nextDiscussion.location && (
+                    <p className="t-fine-print text-[var(--color-text-secondary)]">
+                      {nextDiscussion.location}
+                    </p>
+                  )}
+                </Link>
               )}
 
               {/* THE ROSTER */}
@@ -1027,7 +784,6 @@ Invite
               onAddDiscussion={handleAddDiscussion}
               onEditDiscussion={handleEditDiscussion}
               onDeleteDiscussion={handleDeleteDiscussion}
-              onOpenNote={handleOpenNote}
               onStartSession={() => setShowNewSessionModal(true)}
             />
           ) : mobileTab === 'members' ? (
@@ -1147,15 +903,6 @@ Invite
         onDiscussionDeleted={refreshClub}
         onError={setError}
       />
-      <DiscussionNoteModal
-        isOpen={showDiscussionNoteModal}
-        onClose={() => {
-          setShowDiscussionNoteModal(false)
-          setDiscussionForNote(null)
-        }}
-        discussion={discussionForNote}
-        onError={setError}
-      />
       <EditClubModal
         isOpen={showEditClubModal}
         onClose={() => setShowEditClubModal(false)}
@@ -1178,15 +925,6 @@ Invite
         selectedServer={serverId}
         selectedClub={club}
         onClubDeleted={() => { refreshMemberData(); navigate('/clubs', { replace: true }) }}
-        onError={setError}
-      />
-      <AddClubModal
-        isOpen={showAddClubModal}
-        onClose={() => setShowAddClubModal(false)}
-        onClubCreated={() => {
-          setShowAddClubModal(false)
-          refreshMemberData()
-        }}
         onError={setError}
       />
       <ShareClubModal

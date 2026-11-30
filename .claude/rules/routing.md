@@ -23,9 +23,12 @@ paths:
 | `/me` | `ProfilePage` | protected |
 | `/clubs` | `ClubsPage` | protected |
 | `/clubs/new` | `ClubsPage openNewModal` | protected |
-| `/clubs/:slug` | `ClubDetailPage` | protected |
+| `/clubs/:slug` | `ClubLayout` → index `ClubDetailPage` | protected |
+| `/clubs/:slug/discussions/:discussionId` | `ClubLayout` → `DiscussionPage` | protected |
 | `/books` | `BooksPage` | protected |
 | `*` | redirects to `/me` | |
+
+`ClubLayout` loads the club once, keeps the lg+ club list mounted and passes the club to its children through `useClubOutlet()` (`src/contexts/ClubOutletContext.ts`). Moving between the club page and a Discussion only swaps the content pane; a child that changes the club's data calls `refreshClub()`.
 
 Protected routes are wrapped `ProtectedRoute → AppShell → <Outlet />`. Main nav entries live in two places: the `TABS` array in `AppShell.tsx` (mobile bottom tab bar) and the `AppSidebar` `NAV` array (desktop).
 

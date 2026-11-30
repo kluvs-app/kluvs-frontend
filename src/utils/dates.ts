@@ -78,3 +78,27 @@ export function localPartsToScheduledAt(date: string, time?: string | null): str
 export function isPast(scheduledAt: string): boolean {
   return parseScheduledAt(scheduledAt) < new Date()
 }
+
+/**
+ * Age a past moment the way Board timestamps do (design-system docs/posts.md):
+ * "just now" under a minute, then "5m", "3h", "Yesterday", then the date
+ * ("Dec 4"), with the year once it isn't the current year ("Dec 4, 2025").
+ */
+export function formatRelativeTime(date: Date, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m`
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (date >= startOfToday) return `${Math.floor(minutes / 60)}h`
+
+  const startOfYesterday = new Date(startOfToday)
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1)
+  if (date >= startOfYesterday) return 'Yesterday'
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  })
+}

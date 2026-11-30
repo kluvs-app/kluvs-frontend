@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '../utils/test-utils'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
+import ClubLayout from '../../pages/ClubLayout'
 import ClubDetailPage from '../../pages/ClubDetailPage'
 import { mockAdminMember, mockRegularMember, mockClub, mockServer } from '../utils/mocks'
 
@@ -139,10 +140,22 @@ function renderDetail(slug = 'club-1') {
   return render(
     <MemoryRouter initialEntries={[`/clubs/${slug}`]}>
       <Routes>
-        <Route path="/clubs/:slug" element={<ClubDetailPage />} />
+        <Route path="/clubs/:slug" element={<ClubLayout />}>
+          <Route index element={<ClubDetailPage />} />
+        </Route>
       </Routes>
     </MemoryRouter>
   )
+}
+
+function serveClubWithUpcomingDiscussion() {
+  const upcoming = { ...mockClub.active_session!.discussions[0], id: 'discussion-next', title: 'Chapters 4–6', scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString() }
+  const club = { ...mockClub, active_session: { ...mockClub.active_session!, discussions: [upcoming] } }
+  mockSupabase.functions.invoke.mockImplementation((endpoint: string) => {
+    if (endpoint.includes('member?user_id=')) return Promise.resolve({ data: mockAdminMember, error: null })
+    if (endpoint.includes('club?id=')) return Promise.resolve({ data: club, error: null })
+    return Promise.resolve({ data: null, error: null })
+  })
 }
 
 describe('ClubDetailPage', () => {
@@ -490,11 +503,20 @@ describe('ClubDetailPage', () => {
     })
 
     it('renders UP NEXT content for next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
       renderDetail()
       await waitFor(() => {
         const upNextElements = screen.queryAllByText(/up next/i)
         expect(upNextElements.length).toBeGreaterThan(0)
       })
+    })
+
+    it('links the Up next teaser to the next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
+      renderDetail()
+
+      const teaser = (await screen.findAllByRole('link', { name: /up next.*chapters 4–6/i }))[0]
+      expect(teaser).toHaveAttribute('href', '/clubs/club-1/discussions/discussion-next')
     })
   })
 
@@ -559,6 +581,7 @@ describe('ClubDetailPage', () => {
     })
 
     it('shows UP NEXT indicator for next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
       renderDetail()
       await waitFor(() => {
         const upNextIndicators = screen.queryAllByText(/up next/i)

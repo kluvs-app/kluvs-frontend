@@ -1,15 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render as rtlRender, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import DiscussionsTimeline from '../../components/DiscussionsTimeline'
 import { mockClub, mockClub2 } from '../utils/mocks'
 import { localPartsToScheduledAt } from '../../utils/dates'
 
-const mockAttendanceControl = vi.fn((_props: { discussion: { id: string }; disabled?: boolean }) => null)
-
-vi.mock('../../components/AttendanceControl', () => ({
-  default: (props: { discussion: { id: string }; disabled?: boolean }) => mockAttendanceControl(props),
-}))
+// Rows link to the discussion page, so they need a router.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: MemoryRouter })
 
 describe('DiscussionsTimeline', () => {
   const defaultProps = {
@@ -140,38 +138,19 @@ describe('DiscussionsTimeline', () => {
     })
   })
 
-  describe('Disabled controls for past discussions', () => {
-    const futureDate = new Date()
-    futureDate.setMonth(futureDate.getMonth() + 1)
+  describe('Rows', () => {
+    it('links each row to its discussion page', () => {
+      render(<DiscussionsTimeline {...defaultProps} />)
 
-    const clubWithPastAndFuture = {
-      ...mockClub,
-      active_session: {
-        ...mockClub.active_session!,
-        discussions: [
-          { id: 'disc-past', session_id: 'session-1', title: 'Past discussion', scheduled_at: '2020-01-01T12:00:00Z', location: 'Room A' },
-          { id: 'disc-future', session_id: 'session-1', title: 'Future discussion', scheduled_at: futureDate.toISOString(), location: 'Room B' },
-        ],
-      },
-    }
-
-    it('disables the note button for past discussions but not upcoming ones', () => {
-      render(<DiscussionsTimeline {...defaultProps} selectedClub={clubWithPastAndFuture} onOpenNote={vi.fn()} />)
-
-      const noteButtons = screen.getAllByRole('button', { name: /food for thought/i })
-      expect(noteButtons[0]).toBeDisabled()
-      expect(noteButtons[1]).not.toBeDisabled()
+      const link = screen.getByRole('link', { name: new RegExp(mockClub.active_session!.discussions[0].title) })
+      expect(link).toHaveAttribute('href', `/clubs/${mockClub.id}/discussions/${mockClub.active_session!.discussions[0].id}`)
     })
 
-    it('passes disabled=true to AttendanceControl for past discussions and false for upcoming ones', () => {
-      render(<DiscussionsTimeline {...defaultProps} selectedClub={clubWithPastAndFuture} />)
+    it('shows no attendance or note controls', () => {
+      render(<DiscussionsTimeline {...defaultProps} isAdmin={false} />)
 
-      const calls = mockAttendanceControl.mock.calls
-      const pastCall = calls.find(([props]) => props.discussion.id === 'disc-past')
-      const futureCall = calls.find(([props]) => props.discussion.id === 'disc-future')
-
-      expect(pastCall?.[0].disabled).toBe(true)
-      expect(futureCall?.[0].disabled).toBe(false)
+      expect(screen.queryByRole('button', { name: /rsvp/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /food for thought/i })).not.toBeInTheDocument()
     })
   })
 
@@ -230,58 +209,6 @@ describe('DiscussionsTimeline', () => {
       await user.click(screen.getByRole('button', { name: 'Delete' }))
 
       expect(defaultProps.onDeleteDiscussion).toHaveBeenCalledTimes(1)
-    })
-  })
-
-  describe('Note button (onOpenNote)', () => {
-    it('should render note buttons when onOpenNote is provided', () => {
-      const onOpenNote = vi.fn()
-      render(<DiscussionsTimeline {...defaultProps} onOpenNote={onOpenNote} />)
-
-      const noteButtons = screen.getAllByRole('button', { name: /food for thought/i })
-      expect(noteButtons.length).toBeGreaterThan(0)
-    })
-
-    it('should not render note buttons when onOpenNote is omitted', () => {
-      render(<DiscussionsTimeline {...defaultProps} />)
-
-      expect(screen.queryAllByRole('button', { name: /food for thought/i }).length).toBe(0)
-    })
-
-    it('should call onOpenNote with the correct discussion when clicked', async () => {
-      const user = userEvent.setup()
-      const onOpenNote = vi.fn()
-
-      const futureDate = new Date()
-      futureDate.setMonth(futureDate.getMonth() + 1)
-
-      const clubWithFutureDiscussion = {
-        ...mockClub,
-        active_session: {
-          ...mockClub.active_session!,
-          discussions: [
-            { ...mockClub.active_session!.discussions![0], scheduled_at: futureDate.toISOString() },
-          ],
-        },
-      }
-
-      render(<DiscussionsTimeline {...defaultProps} selectedClub={clubWithFutureDiscussion} onOpenNote={onOpenNote} />)
-
-      const noteButtons = screen.getAllByRole('button', { name: /food for thought/i })
-      await user.click(noteButtons[0])
-
-      expect(onOpenNote).toHaveBeenCalledTimes(1)
-      expect(onOpenNote).toHaveBeenCalledWith(
-        expect.objectContaining({ id: mockClub.active_session!.discussions![0].id })
-      )
-    })
-
-    it('should show note button for non-admin users', () => {
-      const onOpenNote = vi.fn()
-      render(<DiscussionsTimeline {...defaultProps} isAdmin={false} onOpenNote={onOpenNote} />)
-
-      const noteButtons = screen.getAllByRole('button', { name: /food for thought/i })
-      expect(noteButtons.length).toBeGreaterThan(0)
     })
   })
 

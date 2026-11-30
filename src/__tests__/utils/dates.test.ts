@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
+  formatRelativeTime,
   parseLocalDate,
   parseScheduledAt,
   scheduledAtToLocalParts,
@@ -159,5 +160,33 @@ describe('isPast', () => {
 
   it('returns false for a datetime far in the future', () => {
     expect(isPast('2030-01-01T00:00:00Z')).toBe(false)
+  })
+})
+
+describe('formatRelativeTime', () => {
+  const now = new Date(2026, 4, 23, 12, 0, 0)
+
+  it('returns "just now" under a minute', () => {
+    expect(formatRelativeTime(new Date(2026, 4, 23, 11, 59, 30), now)).toBe('just now')
+  })
+
+  it('returns minutes under an hour', () => {
+    expect(formatRelativeTime(new Date(2026, 4, 23, 11, 55, 0), now)).toBe('5m')
+  })
+
+  it('returns hours earlier today', () => {
+    expect(formatRelativeTime(new Date(2026, 4, 23, 9, 0, 0), now)).toBe('3h')
+  })
+
+  it('returns "Yesterday" for any time the day before', () => {
+    expect(formatRelativeTime(new Date(2026, 4, 22, 23, 0, 0), now)).toBe('Yesterday')
+  })
+
+  it('returns the date without the year within the current year', () => {
+    expect(formatRelativeTime(new Date(2026, 3, 4, 10, 0, 0), now)).toBe('Apr 4')
+  })
+
+  it('adds the year for an earlier year', () => {
+    expect(formatRelativeTime(new Date(2025, 11, 4, 10, 0, 0), now)).toBe('Dec 4, 2025')
   })
 })
