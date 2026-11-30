@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { invokeFunction } from '../supabase'
 import type { Club, ClubMember, Discussion, ReadingProgress, SessionUpdateResponse, UserRole } from '../types'
 import EditBookModal from '../components/modals/EditBookModal'
@@ -187,6 +187,7 @@ export default function ClubDetailPage() {
   }
 
   const clubMembers = club.members
+  const nextDiscussion = club.active_session?.discussions.find((d) => !isPast(d.scheduled_at))
 
   return (
     <>
@@ -702,46 +703,33 @@ Invite
                 </div>
               )}
 
-              {/* UP NEXT */}
-              {club.active_session?.discussions && club.active_session.discussions.length > 0 && (
-                <div className="border-t border-b border-[var(--color-divider)] py-4">
+              {/* UP NEXT: opens the next discussion */}
+              {nextDiscussion && (
+                <Link
+                  to={`/clubs/${club.id}/discussions/${nextDiscussion.id}`}
+                  className="group block border-t border-b border-[var(--color-divider)] py-4"
+                >
                   <div className="flex items-baseline justify-between mb-2 gap-2">
                     <p className="t-eyebrow text-primary">
                       UP NEXT
                     </p>
-                    {(() => {
-                      const nextDiscussion = club.active_session.discussions.find(
-                        (d) => !isPast(d.scheduled_at)
-                      )
-                      return nextDiscussion ? (
-                        <p className="t-fine-print text-primary">
-                          {parseScheduledAt(nextDiscussion.scheduled_at).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            weekday: 'short',
-                          }).toUpperCase()}
-                        </p>
-                      ) : null
-                    })()}
+                    <p className="t-fine-print text-primary">
+                      {parseScheduledAt(nextDiscussion.scheduled_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        weekday: 'short',
+                      }).toUpperCase()}
+                    </p>
                   </div>
-                  {(() => {
-                    const nextDiscussion = club.active_session.discussions.find(
-                      (d) => !isPast(d.scheduled_at)
-                    )
-                    return nextDiscussion ? (
-                      <div>
-                        <p className="t-title-m text-[var(--color-text-primary)] mb-1">
-                          {nextDiscussion.title}
-                        </p>
-                        {nextDiscussion.location && (
-                          <p className="t-fine-print text-[var(--color-text-secondary)]">
-                            {nextDiscussion.location}
-                          </p>
-                        )}
-                      </div>
-                    ) : null
-                  })()}
-                </div>
+                  <p className="t-title-m text-[var(--color-text-primary)] group-hover:text-primary transition-colors duration-[120ms] mb-1">
+                    {nextDiscussion.title}
+                  </p>
+                  {nextDiscussion.location && (
+                    <p className="t-fine-print text-[var(--color-text-secondary)]">
+                      {nextDiscussion.location}
+                    </p>
+                  )}
+                </Link>
               )}
 
               {/* THE ROSTER */}

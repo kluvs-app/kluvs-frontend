@@ -10,6 +10,12 @@ export const RSVP_GROUP_LABELS: Record<RsvpStatus, string> = {
   no:    'Not going',
 }
 
+/** Shown where the roster would be when nobody has answered (docs/attendance.md § 1). */
+export const ATTENDANCE_EMPTY_LABEL = 'Be the first to answer.'
+
+/** The same spot on a past discussion nobody answered; there is no one left to be first. */
+export const ATTENDANCE_EMPTY_PAST_LABEL = 'Nobody answered.'
+
 /** Read-only status chip on a past discussion. */
 export const RSVP_CHIP_LABELS: Record<RsvpStatus, string> = {
   yes:   'Yes',

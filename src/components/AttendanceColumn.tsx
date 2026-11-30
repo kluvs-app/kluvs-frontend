@@ -1,7 +1,7 @@
 import type { AttendanceRoster, RsvpStatus } from '../types'
 import type { AttendancePerson } from '../utils/attendance'
 import { meFirst } from '../utils/attendance'
-import { ATTENDANCE_LIST_ALL_MAX, ATTENDANCE_LIST_SHOWN } from '../constants/attendance'
+import { ATTENDANCE_EMPTY_LABEL, ATTENDANCE_EMPTY_PAST_LABEL, ATTENDANCE_LIST_ALL_MAX, ATTENDANCE_LIST_SHOWN } from '../constants/attendance'
 import AttendanceAnswer from './AttendanceAnswer'
 import AttendanceGroups from './AttendanceGroups'
 import AttendanceMemberRow from './AttendanceMemberRow'
@@ -31,7 +31,7 @@ export default function AttendanceColumn({ roster, people, isPast, onChange, onO
       </div>
 
       {people.length === 0 ? (
-        <p className="t-caption t-feature">Be the first to answer.</p>
+        <p className="t-caption t-feature">{isPast ? ATTENDANCE_EMPTY_PAST_LABEL : ATTENDANCE_EMPTY_LABEL}</p>
       ) : listsEveryone ? (
         <AttendanceGroups people={people} />
       ) : (

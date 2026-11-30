@@ -35,6 +35,13 @@ describe('AttendanceCard', () => {
     expect(screen.queryByRole('button', { name: /see everyone's answers/i })).not.toBeInTheDocument()
   })
 
+  it('says nobody answered on a past discussion with no answers', () => {
+    render(<AttendanceCard {...baseProps} people={[]} isPast />)
+
+    expect(screen.getByText('Nobody answered.')).toBeInTheDocument()
+    expect(screen.queryByText('Be the first to answer.')).not.toBeInTheDocument()
+  })
+
   it('reports RSVP changes', async () => {
     const onChange = vi.fn()
     render(<AttendanceCard {...baseProps} people={[]} onChange={onChange} />)

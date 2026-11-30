@@ -1,6 +1,7 @@
 import type { AttendanceRoster, RsvpStatus } from '../types'
 import type { AttendancePerson } from '../utils/attendance'
 import { meFirst } from '../utils/attendance'
+import { ATTENDANCE_EMPTY_LABEL, ATTENDANCE_EMPTY_PAST_LABEL } from '../constants/attendance'
 import AvatarStack from './ui/AvatarStack'
 import AttendanceAnswer from './AttendanceAnswer'
 import AttendanceTally from './AttendanceTally'
@@ -32,7 +33,7 @@ export default function AttendanceCard({
       </div>
       <div className="border-t border-[var(--color-divider)]">
         {people.length === 0 ? (
-          <p className="t-caption t-feature p-4">Be the first to answer.</p>
+          <p className="t-caption t-feature p-4">{isPast ? ATTENDANCE_EMPTY_PAST_LABEL : ATTENDANCE_EMPTY_LABEL}</p>
         ) : (
           <button
             onClick={onOpenRoster}

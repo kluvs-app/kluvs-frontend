@@ -148,6 +148,16 @@ function renderDetail(slug = 'club-1') {
   )
 }
 
+function serveClubWithUpcomingDiscussion() {
+  const upcoming = { ...mockClub.active_session!.discussions[0], id: 'discussion-next', title: 'Chapters 4–6', scheduled_at: new Date(Date.now() + 7 * 86_400_000).toISOString() }
+  const club = { ...mockClub, active_session: { ...mockClub.active_session!, discussions: [upcoming] } }
+  mockSupabase.functions.invoke.mockImplementation((endpoint: string) => {
+    if (endpoint.includes('member?user_id=')) return Promise.resolve({ data: mockAdminMember, error: null })
+    if (endpoint.includes('club?id=')) return Promise.resolve({ data: club, error: null })
+    return Promise.resolve({ data: null, error: null })
+  })
+}
+
 describe('ClubDetailPage', () => {
   describe('Loading', () => {
     it('shows loading spinner on mount', () => {
@@ -493,11 +503,20 @@ describe('ClubDetailPage', () => {
     })
 
     it('renders UP NEXT content for next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
       renderDetail()
       await waitFor(() => {
         const upNextElements = screen.queryAllByText(/up next/i)
         expect(upNextElements.length).toBeGreaterThan(0)
       })
+    })
+
+    it('links the Up next teaser to the next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
+      renderDetail()
+
+      const teaser = (await screen.findAllByRole('link', { name: /up next.*chapters 4–6/i }))[0]
+      expect(teaser).toHaveAttribute('href', '/clubs/club-1/discussions/discussion-next')
     })
   })
 
@@ -562,6 +581,7 @@ describe('ClubDetailPage', () => {
     })
 
     it('shows UP NEXT indicator for next discussion', async () => {
+      serveClubWithUpcomingDiscussion()
       renderDetail()
       await waitFor(() => {
         const upNextIndicators = screen.queryAllByText(/up next/i)

@@ -404,7 +404,7 @@ export default function ProfilePage() {
           {/* Mobile Up Next */}
           <Link
             to={upNextPath}
-            className="md:hidden block pt-7 pb-7"
+            className="group md:hidden block pt-7 pb-7"
             style={{ borderBottom: `1px solid ${HAIRLINE}` }}
           >
             <div className="flex justify-between items-baseline mb-3.5">
@@ -417,7 +417,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
-                <p className="t-title-l t-feature" style={{ color: 'var(--color-text-primary)',
+                <p className="t-title-l t-feature text-[var(--color-text-primary)] group-hover:text-primary transition-colors duration-[120ms]" style={{
                   marginBottom: 10,
                 } as React.CSSProperties}>
                   {nextDiscussion.title}
@@ -436,7 +436,7 @@ export default function ProfilePage() {
           {/* Desktop Up Next */}
           <Link
             to={upNextPath}
-            className="hidden md:grid md:grid-cols-[160px_1fr] md:gap-8 py-[52px]"
+            className="group hidden md:grid md:grid-cols-[160px_1fr] md:gap-8 py-[52px]"
             style={{ borderBottom: `1px solid ${HAIRLINE}` }}
           >
             <div>
@@ -450,7 +450,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-start justify-between gap-6">
               <div className="flex-1 min-w-0">
-                <p className="t-headline-l t-feature" style={{ color: 'var(--color-text-primary)',
+                <p className="t-headline-l t-feature text-[var(--color-text-primary)] group-hover:text-primary transition-colors duration-[120ms]" style={{
                   maxWidth: 760, marginBottom: 18,
                 } as React.CSSProperties}>
                   {nextDiscussion.title}

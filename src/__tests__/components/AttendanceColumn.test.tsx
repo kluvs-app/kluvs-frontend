@@ -49,4 +49,11 @@ describe('AttendanceColumn', () => {
     expect(screen.getByText('Be the first to answer.')).toBeInTheDocument()
     expect(screen.getByText('Are you going?')).toBeInTheDocument()
   })
+
+  it('says nobody answered on a past discussion with no answers', () => {
+    render(<AttendanceColumn {...baseProps} people={[]} isPast />)
+
+    expect(screen.getByText('Nobody answered.')).toBeInTheDocument()
+    expect(screen.queryByText('Be the first to answer.')).not.toBeInTheDocument()
+  })
 })
