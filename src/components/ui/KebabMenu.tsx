@@ -8,9 +8,11 @@ export interface KebabMenuItem {
 
 interface KebabMenuProps {
   items: KebabMenuItem[]
+  /** Accessible name of the trigger (default "Open menu"). */
+  label?: string
 }
 
-export default function KebabMenu({ items }: KebabMenuProps) {
+export default function KebabMenu({ items, label = 'Open menu' }: KebabMenuProps) {
   const [isOpen, setIsOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -31,7 +33,7 @@ export default function KebabMenu({ items }: KebabMenuProps) {
     <div ref={menuRef} className="relative inline-block">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        aria-label="Open menu"
+        aria-label={label}
         className="inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]"
       >
         <span className="flex items-center gap-0.5">
