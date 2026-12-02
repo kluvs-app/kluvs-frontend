@@ -1,18 +1,28 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react'
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { invokeFunction, FunctionError } from '../supabase'
-import type { DiscussionAttendanceRecord, DiscussionDetail, RsvpStatus } from '../types'
+import type {
+  BoardFeedResponse,
+  BoardPost,
+  DiscussionAttendanceRecord,
+  DiscussionDetail,
+  DiscussionReadyRequest,
+  RsvpStatus,
+} from '../types'
 import { useAuth } from '../contexts/AuthContext'
 import { useMobileTopBar } from '../contexts/MobileTopBarContext'
 import { useClubOutlet } from '../contexts/ClubOutletContext'
 import { isPast, parseScheduledAt } from '../utils/dates'
 import { toAttendancePeople } from '../utils/attendance'
+import { appendBoardPage, BOARD_PAGE_SIZE, knownBoardEntries, prependBoardEntry } from '../utils/board'
 import KluvsSpinner from '../components/KluvsSpinner'
 import KebabMenu from '../components/ui/KebabMenu'
 import ErrorState from '../components/ui/ErrorState'
+import TabStrip from '../components/ui/TabStrip'
 import AttendanceCard from '../components/AttendanceCard'
 import AttendanceColumn from '../components/AttendanceColumn'
 import DiscussionNotesField from '../components/DiscussionNotesField'
+import DiscussionBoard from '../components/DiscussionBoard'
 import AttendanceRosterModal from '../components/modals/AttendanceRosterModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
 import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
@@ -41,6 +51,19 @@ function formatWhen(scheduledAt: string): string {
   return `${day} · ${time}`
 }
 
+type DiscussionTab = 'board' | 'notes'
+
+const TABS: Array<{ id: DiscussionTab; label: string }> = [
+  { id: 'board', label: 'Board' },
+  { id: 'notes', label: 'My Notes' },
+]
+
+const boardQuery = (discussionId: string, cursor?: string) => {
+  const params = new URLSearchParams({ discussion_id: discussionId, limit: String(BOARD_PAGE_SIZE) })
+  if (cursor) params.set('cursor', cursor)
+  return `board-post?${params}`
+}
+
 export default function DiscussionPage() {
   const { slug, discussionId } = useParams<{ slug: string; discussionId: string }>()
   const navigate = useNavigate()
@@ -56,6 +79,21 @@ export default function DiscussionPage() {
   const [showRosterModal, setShowRosterModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+
+  const [activeTab, setActiveTab] = useState<DiscussionTab>('board')
+
+  // The Board loads alongside the discussion; only the Board waits for it.
+  const [boardPosts, setBoardPosts] = useState<BoardPost[]>([])
+  const [boardCursor, setBoardCursor] = useState<string | null>(null)
+  const [myReady, setMyReady] = useState(false)
+  const [boardLoading, setBoardLoading] = useState(true)
+  const [boardError, setBoardError] = useState<string | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
+  const [readyBusy, setReadyBusy] = useState(false)
+  const loadingMoreRef = useRef(false)
+  // Drops Board responses for a discussion the user has already left.
+  const boardDiscussionRef = useRef(discussionId)
 
   const loadPage = useCallback(async () => {
     if (!slug || !discussionId) return
@@ -90,6 +128,59 @@ export default function DiscussionPage() {
   useEffect(() => {
     loadPage()
   }, [loadPage])
+
+  // First page of the Board (newest first), unknown entry kinds dropped.
+  const loadBoard = useCallback(async () => {
+    if (!discussionId) return
+    boardDiscussionRef.current = discussionId
+    try {
+      setBoardLoading(true)
+      setBoardError(null)
+      setLoadMoreError(false)
+      const { data, error: err } = await invokeFunction<BoardFeedResponse>(boardQuery(discussionId), { method: 'GET' })
+      if (err) throw err
+      if (!data) throw new Error('Failed to load the Board')
+      if (boardDiscussionRef.current !== discussionId) return
+      setBoardPosts(knownBoardEntries(data.posts))
+      setBoardCursor(data.next_cursor)
+      setMyReady(data.my_ready)
+    } catch (err: unknown) {
+      if (boardDiscussionRef.current !== discussionId) return
+      setBoardError(err instanceof Error ? err.message : 'Failed to load the Board')
+    } finally {
+      if (boardDiscussionRef.current === discussionId) setBoardLoading(false)
+    }
+  }, [discussionId])
+
+  useEffect(() => {
+    loadBoard()
+  }, [loadBoard])
+
+  // Next page, when the end of the feed scrolls into view. One request at a time; entries
+  // already in the feed are skipped.
+  const loadMoreBoard = useCallback(async () => {
+    if (!discussionId || !boardCursor || loadingMoreRef.current) return
+    loadingMoreRef.current = true
+    try {
+      setLoadingMore(true)
+      setLoadMoreError(false)
+      const { data, error: err } = await invokeFunction<BoardFeedResponse>(
+        boardQuery(discussionId, boardCursor),
+        { method: 'GET' }
+      )
+      if (err) throw err
+      if (!data) throw new Error('Failed to load more posts')
+      if (boardDiscussionRef.current !== discussionId) return
+      setBoardPosts(posts => appendBoardPage(posts, knownBoardEntries(data.posts)))
+      setBoardCursor(data.next_cursor)
+    } catch {
+      // Shown inline at the end of the feed, with a Retry.
+      setLoadMoreError(true)
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }, [discussionId, boardCursor])
 
   // After an edit: refresh the details in place, without the full-screen spinner.
   const refreshDiscussion = async () => {
@@ -151,6 +242,41 @@ export default function DiscussionPage() {
     } catch (err: unknown) {
       setDiscussion(d => d && { ...d, attendance: previous })
       setError(err instanceof Error ? err.message : 'Failed to save your answer')
+    }
+  }
+
+  // Ready toggle. A 409 means the discussion has just started: reload it so the Ready row
+  // goes away, and leave the Board as it was.
+  const handleReadyChange = async (ready: boolean) => {
+    if (!discussion || !member) return
+    try {
+      setReadyBusy(true)
+      setError(null)
+      if (ready) {
+        const { data, error: err } = await invokeFunction<BoardPost>('discussion-ready', {
+          method: 'POST',
+          body: { discussion_id: discussion.id } satisfies DiscussionReadyRequest,
+        })
+        if (err) throw err
+        if (!data) throw new Error('Failed to mark you ready')
+        setBoardPosts(posts => prependBoardEntry(posts, data))
+      } else {
+        const { error: err } = await invokeFunction<null>(
+          `discussion-ready?discussion_id=${encodeURIComponent(discussion.id)}`,
+          { method: 'DELETE' }
+        )
+        if (err) throw err
+        setBoardPosts(posts => posts.filter(p => !(p.kind === 'ready' && p.author.member_id === member.id)))
+      }
+      setMyReady(ready)
+    } catch (err: unknown) {
+      if (err instanceof FunctionError && err.status === 409) {
+        refreshDiscussion()
+        return
+      }
+      setError(err instanceof Error ? err.message : 'Failed to update Ready')
+    } finally {
+      setReadyBusy(false)
     }
   }
 
@@ -239,14 +365,53 @@ export default function DiscussionPage() {
             />
           </div>
 
-          {/* Phase 1: a tab-strip-height row stands in for Board / My Notes tabs */}
-          <section aria-labelledby="discussion-my-notes">
-            <div className="h-12 flex items-center border-b border-[var(--color-divider)]">
-              <h2 id="discussion-my-notes" className="t-eyebrow text-[var(--color-text-secondary)]">
-                My Notes
-              </h2>
+          {/* Board / My Notes. Both panels stay mounted so a draft or note survives a tab switch. */}
+          <section className="min-w-0">
+            <TabStrip
+              tabs={TABS}
+              activeId={activeTab}
+              onChange={id => setActiveTab(id as DiscussionTab)}
+              idPrefix="discussion"
+              label="Discussion"
+            />
+            <div
+              role="tabpanel"
+              id="discussion-panel-board"
+              aria-labelledby="discussion-tab-board"
+              hidden={activeTab !== 'board'}
+              className="mt-4"
+            >
+              <DiscussionBoard
+                key={discussion.id}
+                discussionId={discussion.id}
+                currentMember={member}
+                posts={boardPosts}
+                loading={boardLoading}
+                error={boardError}
+                isNoConnection={!isOnline}
+                onRetry={loadBoard}
+                hasMore={boardCursor !== null}
+                loadingMore={loadingMore}
+                loadMoreError={loadMoreError}
+                onLoadMore={loadMoreBoard}
+                myReady={myReady}
+                readyBusy={readyBusy}
+                onReadyChange={handleReadyChange}
+                isPast={past}
+                canModerate={isAdmin}
+                onPostCreated={post => setBoardPosts(posts => prependBoardEntry(posts, post))}
+                onPostSaved={post => setBoardPosts(posts => posts.map(p => (p.id === post.id ? post : p)))}
+                onPostDeleted={id => setBoardPosts(posts => posts.filter(p => p.id !== id))}
+                onError={message => setError(message || null)}
+              />
             </div>
-            <div className="mt-4 space-y-3">
+            <div
+              role="tabpanel"
+              id="discussion-panel-notes"
+              aria-labelledby="discussion-tab-notes"
+              hidden={activeTab !== 'notes'}
+              className="mt-4 space-y-3"
+            >
               <p className="t-caption flex items-center gap-1.5">
                 {/* screen.discussion.lock-icon */}
                 <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">lock</span>

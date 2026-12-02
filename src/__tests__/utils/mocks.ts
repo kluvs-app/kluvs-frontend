@@ -1,4 +1,4 @@
-import type { Server, Club, ClubMember, Member, MemberClub, Session, Discussion, Book, AttendanceRoster, RsvpStatus } from '../../types'
+import type { Server, Club, ClubMember, Member, MemberClub, Session, Discussion, Book, AttendanceRoster, RsvpStatus, BoardPost } from '../../types'
 import type { AttendancePerson } from '../../utils/attendance'
 import { localPartsToScheduledAt } from '../../utils/dates'
 
@@ -78,6 +78,27 @@ export const mockDiscussion: Discussion = {
   title: 'Chapter 1-3 Discussion',
   scheduled_at: localPartsToScheduledAt('2024-06-15', '19:30'),
   location: 'Discord Voice Channel',
+}
+
+// Board entries on mockDiscussion. Jane Smith (member 3) wrote the post; dates are fixed, so
+// override `created_at` where a test needs a relative label.
+export const mockBoardPost: BoardPost = {
+  id: 'post-1',
+  club_id: 'club-1',
+  discussion_id: 'discussion-1',
+  kind: 'post',
+  content: 'Loved the opening chapter.',
+  has_spoilers: false,
+  author: { member_id: 3, name: 'Jane Smith', handle: 'jane_smith', avatar_path: null },
+  created_at: '2024-06-10T12:00:00Z',
+  edited_at: null,
+}
+
+export const mockReadyEntry: BoardPost = {
+  ...mockBoardPost,
+  id: 'ready-1',
+  kind: 'ready',
+  content: null,
 }
 
 export const mockDiscussion2: Discussion = {

@@ -8,10 +8,11 @@ interface ErrorStateProps {
   isNoConnection?: boolean
   onRetry?: () => void
   compact?: boolean
+  inline?: boolean
   className?: string
 }
 
-export default function ErrorState({ message, isNoConnection = false, onRetry, compact, className }: ErrorStateProps) {
+export default function ErrorState({ message, isNoConnection = false, onRetry, compact, inline, className }: ErrorStateProps) {
   return (
     <EmptyState
       heading="Something went wrong."
@@ -19,6 +20,7 @@ export default function ErrorState({ message, isNoConnection = false, onRetry, c
       illustration={isNoConnection ? 'connection-error' : 'error'}
       action={onRetry && <Button variant="primary" onClick={onRetry}>Retry</Button>}
       compact={compact}
+      inline={inline}
       className={className}
     />
   )

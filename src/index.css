@@ -37,6 +37,39 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   animation: tab-fade 150ms ease-out both;
 }
 
+/* Board entries the reader adds or removes (design-system docs/posts.md § Feed): entering, the row
+   expands from zero height and fades in; leaving, it fades out and collapses, and the rows below
+   slide up. motion.duration.screen with motion.easing.default; none under reduced motion. */
+@keyframes board-entry-enter {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to   { grid-template-rows: 1fr; opacity: 1; }
+}
+@keyframes board-entry-leave {
+  from { grid-template-rows: 1fr; opacity: 1; }
+  to   { grid-template-rows: 0fr; opacity: 0; }
+}
+.board-entry-enter,
+.board-entry-leave {
+  display: grid;
+}
+.board-entry-enter > *,
+.board-entry-leave > * {
+  min-height: 0;
+  overflow: hidden;
+}
+.board-entry-enter {
+  animation: board-entry-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.board-entry-leave {
+  animation: board-entry-leave 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-entry-enter,
+  .board-entry-leave {
+    animation: none;
+  }
+}
+
 @keyframes spinBreatheTidal {
   0%   { transform: rotate(0deg)   scale(0.96); opacity: 0.94; animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1); }
   35%  { transform: rotate(120deg) scale(1.08); opacity: 1;    animation-timing-function: linear; }
