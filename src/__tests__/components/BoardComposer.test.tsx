@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BoardComposer from '../../components/BoardComposer'
 import { mockBoardPost } from '../utils/mocks'
@@ -18,7 +18,7 @@ const ownPost = { ...mockBoardPost, author: { ...mockBoardPost.author, member_id
 let mockInvoke: any
 
 const setup = (props: Partial<React.ComponentProps<typeof BoardComposer>> = {}) => {
-  const handlers = { onPostSaved: vi.fn(), onCancel: vi.fn(), onError: vi.fn() }
+  const handlers = { onPostSaved: vi.fn(), onClose: vi.fn(), onError: vi.fn() }
   const user = userEvent.setup()
   render(<BoardComposer discussionId="discussion-1" author={author} {...handlers} {...props} />)
   return { user, ...handlers }
@@ -128,34 +128,24 @@ describe('BoardComposer', () => {
     })
   })
 
-  describe('cancelling', () => {
-    it('closes without asking when empty (Cancel or Esc)', async () => {
-      const { user, onCancel } = setup()
-      await user.click(screen.getByRole('button', { name: 'Cancel' }))
-      expect(onCancel).toHaveBeenCalledTimes(1)
+  describe('closing', () => {
+    it('closes without asking and hands back the draft (Close or Esc)', async () => {
+      const { user, onClose } = setup()
+      await user.type(screen.getByRole('textbox'), 'Draft')
+      await user.click(screen.getByRole('switch', { name: 'Contains spoilers' }))
+      await user.click(screen.getByRole('button', { name: 'Close' }))
+      expect(onClose).toHaveBeenLastCalledWith({ text: 'Draft', hasSpoilers: true })
       await user.click(screen.getByRole('textbox'))
       await user.keyboard('{Escape}')
-      expect(onCancel).toHaveBeenCalledTimes(2)
+      expect(onClose).toHaveBeenCalledTimes(2)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('asks before discarding text on Esc, and keeps it when the user keeps writing', async () => {
-      const { user, onCancel } = setup()
-      await user.type(screen.getByRole('textbox'), 'Draft')
-      await user.keyboard('{Escape}')
-      const dialog = screen.getByRole('dialog', { name: 'Discard this post?' })
-      await user.click(within(dialog).getByRole('button', { name: 'Keep Writing' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(onCancel).not.toHaveBeenCalled()
-      expect(screen.getByRole('textbox')).toHaveValue('Draft')
-    })
-
-    it('discards after confirming from Cancel', async () => {
-      const { user, onCancel } = setup()
-      await user.type(screen.getByRole('textbox'), 'Draft')
-      await user.click(screen.getByRole('button', { name: 'Cancel' }))
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }))
-      expect(onCancel).toHaveBeenCalled()
+    it('opens with a kept draft', () => {
+      setup({ draft: { text: 'Half a thought', hasSpoilers: true } })
+      expect(screen.getByRole('textbox', { name: 'New post' })).toHaveValue('Half a thought')
+      expect(screen.getByRole('switch', { name: 'Contains spoilers' })).toHaveAttribute('aria-checked', 'true')
+      expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled()
     })
   })
 
@@ -176,10 +166,12 @@ describe('BoardComposer', () => {
       await waitFor(() => expect(onPostSaved).toHaveBeenCalled())
     })
 
-    it('cancels an unchanged edit without asking', async () => {
-      const { user, onCancel } = setup({ editingPost: ownPost })
+    it('closes a changed edit without asking, ignoring any draft', async () => {
+      const { user, onClose } = setup({ editingPost: ownPost, draft: { text: 'New-post draft', hasSpoilers: true } })
+      expect(screen.getByRole('textbox', { name: 'Edit post' })).toHaveValue('Original text')
+      await user.type(screen.getByRole('textbox'), ' changed')
       await user.keyboard('{Escape}')
-      expect(onCancel).toHaveBeenCalled()
+      expect(onClose).toHaveBeenCalled()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })

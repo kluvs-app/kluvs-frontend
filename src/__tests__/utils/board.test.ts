@@ -2,10 +2,12 @@ import { describe, it, expect } from 'vitest'
 import type { BoardPost } from '../../types'
 import {
   appendBoardPage,
+  boardFeedChanges,
   firstName,
   formatBoardTime,
   knownBoardEntries,
   prependBoardEntry,
+  withLeavingEntries,
 } from '../../utils/board'
 import { mockBoardPost, mockReadyEntry } from './mocks'
 
@@ -49,6 +51,35 @@ describe('board utils', () => {
     it('returns the first word of the name', () => {
       expect(firstName('Jane Smith')).toBe('Jane')
       expect(firstName('Cher')).toBe('Cher')
+    })
+  })
+
+  describe('boardFeedChanges', () => {
+    const ids = (posts: BoardPost[]) => posts.map(p => p.id)
+
+    it('reports entries added at the top, not pages appended at the end', () => {
+      const before = [post('a'), post('b')]
+      expect(boardFeedChanges(before, [post('new'), ...before, post('c')]).added).toEqual(['new'])
+      expect(boardFeedChanges([], [post('new')]).added).toEqual(['new'])
+    })
+
+    it('reports nothing for an edit in place', () => {
+      const before = [post('a'), post('b')]
+      expect(boardFeedChanges(before, [{ ...post('a'), content: 'edited' }, post('b')])).toEqual({ added: [], removed: [] })
+    })
+
+    it('reports removed entries with the entry each followed', () => {
+      const before = [post('a'), post('b'), post('c')]
+      const { removed } = boardFeedChanges(before, [post('b')])
+      expect(removed.map(r => [r.entry.id, r.afterId])).toEqual([['a', null], ['c', 'b']])
+      expect(ids(withLeavingEntries([post('b')], removed))).toEqual(['a', 'b', 'c'])
+    })
+  })
+
+  describe('withLeavingEntries', () => {
+    it('puts a leaving entry back after the entry it followed, or at the top when that one is gone', () => {
+      const leaving = [{ entry: post('x'), afterId: 'a' }, { entry: post('y'), afterId: 'gone' }]
+      expect(withLeavingEntries([post('a'), post('b')], leaving).map(p => p.id)).toEqual(['y', 'a', 'x', 'b'])
     })
   })
 })
