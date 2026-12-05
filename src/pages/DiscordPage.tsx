@@ -1,6 +1,6 @@
 import Header from '../components/Header'
 import Footer from '../components/Footer'
-import DiscordIcon from '../components/icons/DiscordIcon'
+import Icon, { type IconName } from '../components/ui/Icon'
 import HowItWorksSection from '../components/HowItWorksSection'
 import { eyebrow, headline, cardTitle, card, outlinedButton } from '../constants/marketingStyles'
 
@@ -8,32 +8,24 @@ const INVITE_URL = 'https://discord.com/oauth2/authorize?client_id=1327360422294
 const SUPPORT_URL = 'https://discord.gg/rCvpNB5pft'
 const TOPGG_URL = 'https://top.gg/bot/1327360422294192199'
 
-function MatIcon({ name, className = '' }: { name: string; className?: string }) {
-  return (
-    <span className={`material-symbols-outlined ${className}`} style={{ fontSize: 24, lineHeight: 1 }} aria-hidden="true">
-      {name}
-    </span>
-  )
-}
-
-const features = [
+const features: Array<{ icon: IconName; title: string; description: string }> = [
   {
-    icon: 'tag',
+    icon: 'ic_channel',
     title: 'One club per channel',
     description: 'Link a club to any text channel. One server can run as many clubs as it likes.',
   },
   {
-    icon: 'menu_book',
+    icon: 'ic_book',
     title: 'The current read, on call',
     description: 'Ask for the book, the finish date, or the whole session with a single slash command.',
   },
   {
-    icon: 'event',
+    icon: 'ic_session',
     title: 'Discussions on the calendar',
     description: 'Schedule a discussion and Kluvs creates the matching Discord event, so nobody misses it.',
   },
   {
-    icon: 'auto_awesome',
+    icon: 'ic_ai',
     title: 'AI book summaries',
     description: 'Catch up on what you\'re reading with a summary posted right in the channel.',
   },
@@ -102,7 +94,7 @@ export default function DiscordPage() {
               aria-label="Add Kluvs bot to your Discord server"
               className="flex items-center justify-center gap-3 bg-discord text-white rounded-btn px-6 py-3 t-label transition-opacity hover:opacity-90"
             >
-              <DiscordIcon className="w-5 h-5" />
+              <Icon name="brand_discord" />
               Add to Server
             </a>
             <a
@@ -139,7 +131,7 @@ export default function DiscordPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {features.map((feature) => (
               <div key={feature.title} className={`${card} p-6`}>
-                <MatIcon name={feature.icon} className="text-[var(--color-text-secondary)] mb-4 block" />
+                <Icon name={feature.icon} size={24} className="text-[var(--color-text-secondary)] mb-4 block" />
                 <h3 className={`${cardTitle} mb-2`}>{feature.title}</h3>
                 <p className="t-body-m text-[var(--color-text-secondary)]">{feature.description}</p>
               </div>

@@ -8,28 +8,13 @@ import { getMarketingHref } from '../../utils/domainNav'
 import SignOutModal from '../modals/SignOutModal'
 import EditProfileModal from '../modals/EditProfileModal'
 import DiscordLinkModal from '../modals/DiscordLinkModal'
-import DiscordIcon from '../icons/DiscordIcon'
-
-const MS_VIEWBOX = '0 -960 960 960'
+import Icon from '../ui/Icon'
 
 function nameInitials(name: string): string {
   const parts = name.trim().split(/\s+/)
   return parts.length >= 2
     ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
     : name.slice(0, 2).toUpperCase()
-}
-
-function ThemeIcon({ theme }: { theme: 'light' | 'dark' | 'system' }) {
-  if (theme === 'dark') return (
-    <svg className="w-[18px] h-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-    </svg>
-  )
-  return (
-    <svg className="w-[18px] h-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-    </svg>
-  )
 }
 
 export default function MobileTopBar() {
@@ -54,9 +39,7 @@ export default function MobileTopBar() {
   const BackButton = () => {
     const inner = (
       <>
-        <svg className="w-[18px] h-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-        </svg>
+        <Icon name="ic_back" size={18} />
         <span className="t-label text-inherit">
           {state.backLabel ?? 'Back'}
         </span>
@@ -128,10 +111,7 @@ export default function MobileTopBar() {
                 )}
               </div>
 
-              {/* more_vert */}
-              <svg className="w-4 h-4 text-[var(--color-text-secondary)]" viewBox={MS_VIEWBOX} fill="currentColor" aria-hidden>
-                <path d="M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z" />
-              </svg>
+              <Icon name="ic_more" size={16} className="text-[var(--color-text-secondary)]" />
             </button>
 
             {menuOpen && (
@@ -164,9 +144,7 @@ export default function MobileTopBar() {
                     onClick={() => { setShowEditProfile(true); setMenuOpen(false) }}
                     className={`${menuItemBase} text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]`}
                   >
-                    <svg className="w-[18px] h-[18px] shrink-0" viewBox={MS_VIEWBOX} fill="currentColor">
-                      <path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z" />
-                    </svg>
+                    <Icon name="ic_edit" size={18} />
                     Edit Profile
                   </button>
 
@@ -176,7 +154,7 @@ export default function MobileTopBar() {
                       onClick={() => { setShowDiscordLink(true); setMenuOpen(false) }}
                       className={`${menuItemBase} text-discord hover:bg-[var(--color-bg-elevated)]`}
                     >
-                      <DiscordIcon className="w-[18px] h-[18px] shrink-0" />
+                      <Icon name="brand_discord" size={18} />
                       Connect Discord
                     </button>
                   )}
@@ -189,7 +167,7 @@ export default function MobileTopBar() {
                     onClick={cycleTheme}
                     className={`${menuItemBase} text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]`}
                   >
-                    <ThemeIcon theme={theme} />
+                    <Icon name={theme === 'dark' ? 'ic_theme_dark' : 'ic_theme_light'} size={18} />
                     <span className="flex-1 text-left">Appearance</span>
                     <span className="t-fine-print text-[var(--color-text-secondary)] ml-auto">{themeLabel}</span>
                   </button>
@@ -203,9 +181,7 @@ export default function MobileTopBar() {
                     onClick={() => setMenuOpen(false)}
                     className={`${menuItemBase} text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]`}
                   >
-                    <span className="material-symbols-outlined shrink-0" style={{ fontSize: 18 }} aria-hidden="true">
-                      help
-                    </span>
+                    <Icon name="ic_help" size={18} />
                     Help / FAQ
                   </a>
 
@@ -217,9 +193,7 @@ export default function MobileTopBar() {
                     onClick={() => { setShowSignOut(true); setMenuOpen(false) }}
                     className={`${menuItemBase} text-danger hover:bg-danger/10`}
                   >
-                    <svg className="w-[18px] h-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
-                    </svg>
+                    <Icon name="ic_sign_out" size={18} />
                     Sign Out
                   </button>
                 </div>

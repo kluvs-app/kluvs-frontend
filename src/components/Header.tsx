@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import DiscordIcon from './icons/DiscordIcon'
+import Icon from './ui/Icon'
 import { getAppHref } from '../utils/domainNav'
 
 interface HeaderProps {
@@ -27,7 +27,7 @@ export default function Header({ showOpenAppButton = true, showDiscordLink = fal
               aria-label="Discord"
               className="inline-flex items-center gap-2 p-2 sm:px-3 rounded-btn t-label text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
-              <DiscordIcon className="w-5 h-5 sm:w-[18px] sm:h-[18px]" />
+              <Icon name="brand_discord" />
               <span className="hidden sm:inline">Discord</span>
             </Link>
           )}

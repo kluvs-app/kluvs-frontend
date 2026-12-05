@@ -7,7 +7,7 @@ paths:
 # Components & modals
 
 ## Structure
-- One component per file, written as `export default function Name(...)`. Props go in a local, non-exported `interface NameProps`. The only named exports are the icon sets in `components/icons/`.
+- One component per file, written as `export default function Name(...)`. Props go in a local, non-exported `interface NameProps`. The only named exports are the icon name types (`IconName`, `BrandName`) in `components/ui/Icon.tsx`.
 - Use relative imports. The `@` alias exists only in `vitest.config.ts` and isn't used.
 - Placement:
   - `components/ui/` holds **generic primitives with no domain knowledge**: Button, Avatar, AvatarStack, BookCover, CoverSlot, KebabMenu, TriggerPill, RoleEyebrow. They take plain props and never call `useAuth`, `invokeFunction` or domain types beyond simple display values.

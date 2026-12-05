@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import KluvsSpinner from '../components/KluvsSpinner'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
+import Icon from '../components/ui/Icon'
 
 interface ClubPreview {
   id: string
@@ -240,7 +241,7 @@ export default function JoinPage() {
                   {signingIn === 'discord' ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
                   ) : (
-                    <img src="/ic-discord.svg" alt="" className="h-5 w-5" />
+                    <Icon name="brand_discord" />
                   )}
                   Continue with Discord
                 </Button>
@@ -253,7 +254,7 @@ export default function JoinPage() {
                   {signingIn === 'google' ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-2 border-google-text border-t-transparent" />
                   ) : (
-                    <img src="/ic-google.svg" alt="" className="h-5 w-5" />
+                    <Icon name="brand_google" />
                   )}
                   Continue with Google
                 </Button>

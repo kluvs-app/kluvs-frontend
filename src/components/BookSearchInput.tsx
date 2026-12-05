@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { invokeFunction } from '../supabase'
 import type { Book, BookRegistrationResponse, BookSearchResponse } from '../types'
 import KluvsSpinner from './KluvsSpinner'
+import Icon from './ui/Icon'
 
 interface BookSearchInputProps {
   onSelect: (bookId: number, book: Book) => void
@@ -131,9 +132,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
               className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors flex-shrink-0"
               aria-label="Clear book selection"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
+              <Icon name="ic_close" size={16} />
             </button>
           )}
         </div>
@@ -155,9 +154,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
             {searching || registering ? (
               <KluvsSpinner size={16} aria-label="Searching" />
             ) : (
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+              <Icon name="ic_search" size={16} />
             )}
           </div>
         </div>
@@ -190,9 +187,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
                   />
                 ) : (
                   <div className="h-12 w-8 bg-[var(--color-bg-elevated)] rounded flex-shrink-0 flex items-center justify-center">
-                    <svg className="w-4 h-4 text-[var(--color-text-secondary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
-                    </svg>
+                    <Icon name="ic_book" size={16} className="text-[var(--color-text-secondary)]" />
                   </div>
                 )}
                 <div className="flex-1 min-w-0">

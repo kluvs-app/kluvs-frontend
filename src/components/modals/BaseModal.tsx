@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import Icon from '../ui/Icon'
 
 interface BaseModalProps {
   isOpen: boolean
@@ -66,9 +67,7 @@ export default function BaseModal({
             aria-label="Close"
             className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <Icon name="ic_close" size={16} />
           </button>
         </div>
 

@@ -10,7 +10,7 @@ import AddMemberModal from '../components/modals/AddMemberModal'
 import DeleteMemberModal from '../components/modals/DeleteMemberModal'
 import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
 import DeleteClubModal from '../components/modals/DeleteClubModal'
-import DiscordIcon from '../components/icons/DiscordIcon'
+import Icon from '../components/ui/Icon'
 import EditClubModal from '../components/modals/EditClubModal'
 import ShareClubModal from '../components/modals/ShareClubModal'
 import EndSessionModal from '../components/modals/EndSessionModal'
@@ -40,7 +40,7 @@ function DiscordIndicator({ club, isAdmin }: { club: Club; isAdmin: boolean }) {
   return (
     <div className="relative group">
       <div className="flex items-center justify-center w-[26px] h-[26px] rounded-full cursor-default transition-colors hover:bg-[rgba(88,101,242,0.1)]">
-        <DiscordIcon className={`w-[15px] h-[15px] text-discord ${!hasDiscord ? 'opacity-25' : ''}`} />
+        <Icon name="brand_discord" size={15} className={`text-discord ${!hasDiscord ? 'opacity-25' : ''}`} />
       </div>
       <div className="absolute bottom-full left-0 mb-2 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-[120ms] z-50">
         <div

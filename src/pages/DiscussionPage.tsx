@@ -26,14 +26,13 @@ import DiscussionBoard from '../components/DiscussionBoard'
 import AttendanceRosterModal from '../components/modals/AttendanceRosterModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
 import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
+import Icon, { type IconName } from '../components/ui/Icon'
 
-function MetaRow({ icon, children }: { icon: string; children: ReactNode }) {
+function MetaRow({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
     <li className="flex items-center gap-2 min-w-0">
       {/* screen.discussion.meta-icon */}
-      <span className="material-symbols-outlined text-[var(--color-text-meta)] shrink-0" style={{ fontSize: 18 }} aria-hidden="true">
-        {icon}
-      </span>
+      <Icon name={icon} size={18} className="text-[var(--color-text-meta)]" />
       {children}
     </li>
   )
@@ -318,7 +317,7 @@ export default function DiscussionPage() {
               aria-label="Back"
               className="hidden lg:flex items-center justify-center w-10 h-10 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">arrow_back</span>
+              <Icon name="ic_back" />
             </button>
             <span className="t-eyebrow flex-1 text-[var(--color-text-secondary)]">
               {past ? 'Past Discussion' : 'Discussion'}
@@ -336,17 +335,17 @@ export default function DiscussionPage() {
             {discussion.title}
           </h1>
           <ul className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
-            <MetaRow icon={past ? 'check' : 'schedule'}>
+            <MetaRow icon={past ? 'ic_check' : 'ic_schedule'}>
               <span className="t-body-m text-[var(--color-text-primary)]">
                 {past ? `Held on ${formatWhen(discussion.scheduled_at)}` : formatWhen(discussion.scheduled_at)}
               </span>
             </MetaRow>
             {discussion.location && (
-              <MetaRow icon="location_on">
+              <MetaRow icon="ic_location">
                 <span className="t-body-m text-[var(--color-text-primary)] truncate">{discussion.location}</span>
               </MetaRow>
             )}
-            <MetaRow icon="book">
+            <MetaRow icon="ic_book">
               <span className="t-title-s t-feature text-[var(--color-text-primary)] truncate">{discussion.book.title}</span>
             </MetaRow>
           </ul>
@@ -414,7 +413,7 @@ export default function DiscussionPage() {
             >
               <p className="t-caption flex items-center gap-1.5">
                 {/* screen.discussion.lock-icon */}
-                <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">lock</span>
+                <Icon name="ic_lock" size={14} />
                 Only you can see your notes.
               </p>
               <DiscussionNotesField

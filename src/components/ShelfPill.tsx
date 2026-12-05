@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import type { ShelfValue } from '../types'
 import { SHELF_OPTIONS, shelfLabel } from '../constants/shelves'
+import Icon from './ui/Icon'
 
 export default function ShelfPill({ shelf, onShelfChange, disabled }: {
   shelf: ShelfValue | null
@@ -33,19 +34,9 @@ export default function ShelfPill({ shelf, onShelfChange, disabled }: {
             : 'border-[var(--color-divider)] text-[var(--color-text-secondary)] hover:border-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
         }`}
       >
-        {/* Bookmark icon */}
-        <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill={shelf ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-        </svg>
+        <Icon name={shelf ? 'ic_shelf' : 'ic_shelf_outlined'} size={14} />
         <span>{shelf ? shelfLabel(shelf) : 'Add to Shelf'}</span>
-        {/* Chevron */}
-        <svg
-          className="w-3.5 h-3.5 shrink-0 transition-transform duration-[180ms]"
-          style={{ transform: open ? 'rotate(180deg)' : 'rotate(0deg)' }}
-          viewBox="0 0 20 20" fill="currentColor"
-        >
-          <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-        </svg>
+        <Icon name="ic_chevron_down" size={14} className={`transition-transform duration-[180ms] ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -70,9 +61,7 @@ export default function ShelfPill({ shelf, onShelfChange, disabled }: {
               >
                 <span>{label}</span>
                 {isActive && (
-                  <svg className="w-4 h-4 text-primary shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clipRule="evenodd" />
-                  </svg>
+                  <Icon name="ic_check" size={16} className="text-primary" />
                 )}
               </button>
             )

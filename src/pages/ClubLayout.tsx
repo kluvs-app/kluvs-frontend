@@ -7,6 +7,7 @@ import type { ClubOutletContext } from '../contexts/ClubOutletContext'
 import KluvsSpinner from '../components/KluvsSpinner'
 import ErrorState from '../components/ui/ErrorState'
 import ClubListPane from '../components/layout/ClubListPane'
+import Icon from '../components/ui/Icon'
 
 /**
  * The shell for `/clubs/:slug` and its children. It loads the club once and keeps the lg+ club
@@ -122,9 +123,9 @@ export default function ClubLayout() {
           <button
             onClick={() => setError(null)}
             aria-label="Dismiss error"
-            className="t-body-l text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+            className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
           >
-            ×
+            <Icon name="ic_close" size={16} />
           </button>
         </div>
       )}
