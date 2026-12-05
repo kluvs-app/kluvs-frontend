@@ -3,22 +3,12 @@ import AppSidebar from './AppSidebar'
 import MobileTopBar from './MobileTopBar'
 import { useAuth } from '../../contexts/AuthContext'
 import { MobileTopBarProvider } from '../../contexts/MobileTopBarContext'
+import Icon, { type IconName } from '../ui/Icon'
 
-const MS_VIEWBOX = "0 -960 960 960"
-
-const TABS = [
-  {
-    to: '/me', label: 'Me',
-    icon: <svg className="w-6 h-6" viewBox={MS_VIEWBOX} fill="currentColor"><path d="M480-489.61q-74.48 0-126.85-52.37-52.37-52.37-52.37-126.85 0-74.48 52.37-126.56 52.37-52.09 126.85-52.09 74.48 0 126.85 52.09 52.37 52.08 52.37 126.56t-52.37 126.85Q554.48-489.61 480-489.61ZM140.78-131.17v-132.35q0-39.26 20.44-72.17 20.43-32.9 54.3-50.22 63.7-31.57 129.93-47.63 66.24-16.07 134.55-16.07 69.39 0 135.65 15.78 66.26 15.79 128.83 47.35 33.87 17.24 54.3 49.99 20.44 32.75 20.44 72.94v132.38H140.78Z" /></svg>,
-  },
-  {
-    to: '/clubs', label: 'Clubs',
-    icon: <svg className="w-6 h-6" viewBox={MS_VIEWBOX} fill="currentColor"><path d="M264.65-107 48.74-480l215.91-373h430.7l215.91 373-215.91 373h-430.7Z" /></svg>,
-  },
-  {
-    to: '/books', label: 'Books',
-    icon: <svg className="w-6 h-6" viewBox={MS_VIEWBOX} fill="currentColor"><path d="M290.96-60.78q-62.53 0-106.35-43.83-43.83-43.82-43.83-106.35v-538.08q0-62.53 43.83-106.35 43.82-43.83 106.35-43.83h528.26v638.44q-20.76 0-35.29 14.53-14.54 14.53-14.54 35.29 0 20.76 14.54 35.3 14.53 14.53 35.29 14.53v100.35H290.96Zm30.17-300.92h100.35v-437.17H321.13v437.17Zm-30.17 200.57h387.13q-4.18-11.79-6.61-24-2.44-12.22-2.44-26.01 0-12.99 2.09-25.48 2.09-12.5 6.96-24.16H290.96q-21.6 0-35.71 14.53-14.12 14.53-14.12 35.29 0 21.6 14.12 35.71 14.11 14.12 35.71 14.12Z" /></svg>,
-  },
+const TABS: Array<{ to: string; label: string; icon: IconName; iconOutlined: IconName }> = [
+  { to: '/me', label: 'Me', icon: 'ic_profile', iconOutlined: 'ic_profile_outlined' },
+  { to: '/clubs', label: 'Clubs', icon: 'ic_club', iconOutlined: 'ic_club_outlined' },
+  { to: '/books', label: 'Books', icon: 'ic_book', iconOutlined: 'ic_book_outlined' },
 ]
 
 export default function AppShell() {
@@ -34,10 +24,7 @@ export default function AppShell() {
           role="status"
           aria-live="polite"
         >
-          <svg className="w-4 h-4 shrink-0" style={{ color: 'var(--color-text-meta)' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636a9 9 0 010 12.728M5.636 5.636a9 9 0 000 12.728M12 12h.01" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18" />
-          </svg>
+          <Icon name="ic_offline" size={16} className="text-[var(--color-text-meta)]" />
           <span className="t-label" style={{ color: 'var(--color-text-meta)' }}>
             You're offline. Content may be out of date.
           </span>
@@ -59,7 +46,7 @@ export default function AppShell() {
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[var(--color-bg-raised)] border-t border-[var(--color-divider)] flex items-center justify-around"
         aria-label="Main navigation"
       >
-        {TABS.map(({ to, label, icon }) => (
+        {TABS.map(({ to, label, icon, iconOutlined }) => (
           <NavLink
             key={to}
             to={to}
@@ -70,8 +57,12 @@ export default function AppShell() {
               }`
             }
           >
-            {icon}
-            <span className="t-fine-print text-inherit">{label}</span>
+            {({ isActive }) => (
+              <>
+                <Icon name={isActive ? icon : iconOutlined} size={24} />
+                <span className="t-fine-print text-inherit">{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

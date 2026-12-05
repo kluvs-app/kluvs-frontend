@@ -1,5 +1,6 @@
 import type { AttendanceRoster, RsvpStatus } from '../types'
 import { RSVP_TINT_CLASSES } from '../constants/attendance'
+import Icon from './ui/Icon'
 
 interface AttendanceControlProps {
   roster: AttendanceRoster
@@ -12,25 +13,19 @@ const SEGMENTS: Array<{ value: RsvpStatus; icon: React.ReactNode }> = [
   {
     value: 'yes',
     icon: (
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      <Icon name="ic_check" size={13} />
     ),
   },
   {
     value: 'maybe',
     icon: (
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" />
-      </svg>
+      <Icon name="ic_help" size={13} />
     ),
   },
   {
     value: 'no',
     icon: (
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-      </svg>
+      <Icon name="ic_close" size={13} />
     ),
   },
 ]

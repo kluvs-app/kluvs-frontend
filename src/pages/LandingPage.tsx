@@ -2,52 +2,44 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Header from '../components/Header'
 import Footer from '../components/Footer'
-import DiscordIcon from '../components/icons/DiscordIcon'
 import KluvsHexBackground from '../components/KluvsHexBackground'
 import { getAppHref } from '../utils/domainNav'
 import { eyebrow, headline, cardTitle, card } from '../constants/marketingStyles'
 import Button from '../components/ui/Button'
+import Icon, { type IconName } from '../components/ui/Icon'
 
 const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.ivangarzab.kluvs'
 const APP_STORE_URL = 'https://apps.apple.com/app/id6757938950'
 const CONTACT_EMAIL = 'kluvs.app@gmail.com'
 
-function MatIcon({ name, className = '' }: { name: string; className?: string }) {
-  return (
-    <span className={`material-symbols-outlined ${className}`} style={{ fontSize: 24, lineHeight: 1 }} aria-hidden="true">
-      {name}
-    </span>
-  )
-}
-
-const features = [
+const features: Array<{ icon: IconName; title: string; description: string }> = [
   {
-    icon: 'menu_book',
+    icon: 'ic_book',
     title: 'The current read',
     description: 'One book at a time, with a finish date everyone can see and progress you can track page by page.',
   },
   {
-    icon: 'event',
+    icon: 'ic_session',
     title: 'The next discussion',
     description: 'Set a date and a place, say whether you’ll be there, and see who else is coming.',
   },
   {
-    icon: 'edit_note',
+    icon: 'ic_notes',
     title: 'Food for Thought',
     description: 'Note passages and questions as you read, so the good ones make it to the table.',
   },
   {
-    icon: 'shelves',
+    icon: 'ic_shelf',
     title: 'Your shelf',
     description: 'Every book your club finishes lands on your shelf. Keep the ones you loved close.',
   },
   {
-    icon: 'group_add',
+    icon: 'ic_join',
     title: 'Pull up a chair',
     description: 'Share an invite link and friends join in one tap. No setup, no spreadsheets.',
   },
   {
-    icon: 'history_edu',
+    icon: 'ic_reading_history',
     title: 'Your reading life',
     description: 'A running log of what you’ve read, who you read it with, and the discussions you made it to.',
   },
@@ -119,7 +111,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {features.map((feature) => (
               <div key={feature.title} className={`${card} p-6`}>
-                <MatIcon name={feature.icon} className="text-[var(--color-text-secondary)] mb-4 block" />
+                <Icon name={feature.icon} size={24} className="text-[var(--color-text-secondary)] mb-4 block" />
                 <h3 className={`${cardTitle} mb-2`}>{feature.title}</h3>
                 <p className="t-body-m text-[var(--color-text-secondary)]">{feature.description}</p>
               </div>
@@ -140,42 +132,42 @@ export default function LandingPage() {
             <ul className="space-y-3 max-w-md">
               <li>
                 <a href={GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className={`${card} flex items-center gap-4 p-4 hover:border-[var(--color-text-disabled)] transition-colors`}>
-                  <MatIcon name="phone_android" className="text-[var(--color-text-secondary)] !text-[20px] shrink-0" />
+                  <Icon name="ic_android" className="text-[var(--color-text-secondary)]" />
                   <span className="flex-1">
                     <span className="block t-label text-[var(--color-text-primary)]">Android</span>
                     <span className="block t-caption text-[var(--color-text-meta)]">Free on Google Play</span>
                   </span>
-                  <MatIcon name="arrow_outward" className="text-[var(--color-text-meta)] !text-[18px]" />
+                  <Icon name="ic_external_link" size={18} className="text-[var(--color-text-meta)]" />
                 </a>
               </li>
               <li>
                 <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={`${card} flex items-center gap-4 p-4 hover:border-[var(--color-text-disabled)] transition-colors`}>
-                  <MatIcon name="phone_iphone" className="text-[var(--color-text-secondary)] !text-[20px] shrink-0" />
+                  <Icon name="ic_iphone" className="text-[var(--color-text-secondary)]" />
                   <span className="flex-1">
                     <span className="block t-label text-[var(--color-text-primary)]">iPhone</span>
                     <span className="block t-caption text-[var(--color-text-meta)]">Free on the App Store</span>
                   </span>
-                  <MatIcon name="arrow_outward" className="text-[var(--color-text-meta)] !text-[18px]" />
+                  <Icon name="ic_external_link" size={18} className="text-[var(--color-text-meta)]" />
                 </a>
               </li>
               <li>
                 <a href={getAppHref('/me')} className={`${card} flex items-center gap-4 p-4 hover:border-[var(--color-text-disabled)] transition-colors`}>
-                  <MatIcon name="language" className="text-[var(--color-text-secondary)] !text-[20px] shrink-0" />
+                  <Icon name="ic_web" className="text-[var(--color-text-secondary)]" />
                   <span className="flex-1">
                     <span className="block t-label text-[var(--color-text-primary)]">Web</span>
                     <span className="block t-caption text-[var(--color-text-meta)]">Free in any browser</span>
                   </span>
-                  <MatIcon name="arrow_outward" className="text-[var(--color-text-meta)] !text-[18px]" />
+                  <Icon name="ic_external_link" size={18} className="text-[var(--color-text-meta)]" />
                 </a>
               </li>
               <li>
                 <Link to="/discord" className={`${card} flex items-center gap-4 p-4 hover:border-[var(--color-text-disabled)] transition-colors`}>
-                  <DiscordIcon className="w-5 h-5 text-[var(--color-text-secondary)] shrink-0" />
+                  <Icon name="brand_discord" className="text-[var(--color-text-secondary)]" />
                   <span className="flex-1">
                     <span className="block t-label text-[var(--color-text-primary)]">Discord</span>
                     <span className="block t-caption text-[var(--color-text-meta)]">A companion bot for your server</span>
                   </span>
-                  <MatIcon name="arrow_forward" className="text-[var(--color-text-meta)] !text-[18px]" />
+                  <Icon name="ic_forward" size={18} className="text-[var(--color-text-meta)]" />
                 </Link>
               </li>
             </ul>

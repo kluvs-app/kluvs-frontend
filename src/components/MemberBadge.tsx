@@ -3,6 +3,7 @@ import type { ClubMember } from '../types'
 import Avatar from './ui/Avatar'
 import RoleEyebrow from './ui/RoleEyebrow'
 import KebabMenu from './ui/KebabMenu'
+import Icon from './ui/Icon'
 
 type SessionStatus = 'reading' | 'skipping' | null
 
@@ -68,22 +69,14 @@ export default function MemberBadge({
           )}
         </div>
         {readingStatus && (
-          <span
-            className="w-[14px] h-[14px] block"
-            title={readingStatus === 'reading' ? 'Reading' : 'Skipping'}
-            style={{
-              backgroundColor: readingStatus === 'reading' ? 'var(--color-primary)' : 'var(--color-text-secondary)',
-              opacity: readingStatus === 'reading' ? 1 : 0.4,
-              maskImage: `url(${readingStatus === 'reading' ? '/ic-reading.svg' : '/ic-reading-not.svg'})`,
-              maskSize: 'contain',
-              maskRepeat: 'no-repeat',
-              maskPosition: 'center',
-              WebkitMaskImage: `url(${readingStatus === 'reading' ? '/ic-reading.svg' : '/ic-reading-not.svg'})`,
-              WebkitMaskSize: 'contain',
-              WebkitMaskRepeat: 'no-repeat',
-              WebkitMaskPosition: 'center',
-            } as React.CSSProperties}
-          />
+          <span title={readingStatus === 'reading' ? 'Reading' : 'Skipping'} className="flex">
+            <Icon
+              name={readingStatus === 'reading' ? 'ic_reading' : 'ic_reading_off'}
+              size={14}
+              label={readingStatus === 'reading' ? 'Reading' : 'Skipping'}
+              className={readingStatus === 'reading' ? 'text-primary' : 'text-[var(--color-text-secondary)] opacity-40'}
+            />
+          </span>
         )}
       </div>
     </div>

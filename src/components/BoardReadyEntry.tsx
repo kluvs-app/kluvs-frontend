@@ -2,6 +2,7 @@ import type { BoardPost } from '../types'
 import { getAvatarUrl } from '../supabase'
 import { firstName, formatBoardTime } from '../utils/board'
 import Avatar from './ui/Avatar'
+import Icon from './ui/Icon'
 
 // Ready entry — design-system/docs/posts.md § 3 (component.ready-entry.*). One line, lighter
 // than a post: avatar md, "{First name} is ready for this discussion" in italic Caption with
@@ -30,9 +31,7 @@ export default function BoardReadyEntry({ entry, isOwn, isPast }: BoardReadyEntr
         <span className="t-label text-[var(--color-label-variant)]">{name}</span>{' '}
         <span className="t-feature">{verb} ready for this discussion</span>
       </p>
-      <span className="material-symbols-outlined text-success shrink-0" style={{ fontSize: 16 }} aria-label="Ready">
-        check_circle
-      </span>
+      <Icon name="ic_ready" size={16} className="text-success" label="Ready" />
       <time dateTime={entry.created_at} className="t-fine-print text-[var(--color-text-placeholder)] shrink-0">
         {formatBoardTime(entry.created_at)}
       </time>

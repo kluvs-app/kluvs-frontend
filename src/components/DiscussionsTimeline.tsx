@@ -4,6 +4,7 @@ import type { Club, Discussion } from '../types'
 import KebabMenu from './ui/KebabMenu'
 import Button from './ui/Button'
 import EmptyState from './ui/EmptyState'
+import Icon from './ui/Icon'
 
 interface DiscussionsTimelineProps {
   selectedClub: Club
@@ -167,9 +168,7 @@ Add
                       </p>
                     )}
                     <p className="t-caption flex items-center gap-1.5 text-[var(--color-text-secondary)] mt-1">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                      </svg>
+                      <Icon name="ic_schedule" size={11} />
                       {formatTime(discussion.scheduled_at)}
                     </p>
                   </Link>

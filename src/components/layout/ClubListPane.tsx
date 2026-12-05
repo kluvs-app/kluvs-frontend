@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { isPast, parseScheduledAt } from '../../utils/dates'
 import RoleEyebrow from '../ui/RoleEyebrow'
 import AddClubModal from '../modals/AddClubModal'
+import Icon from '../ui/Icon'
 
 interface ClubListPaneProps {
   /** The club shown in the content pane; its row is selected. ClubLayout loads it, so the pane doesn't. */
@@ -59,7 +60,7 @@ export default function ClubListPane({ activeClub, onError }: ClubListPaneProps)
             title="Add club"
             aria-label="Add club"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: 20 }} aria-hidden="true">add</span>
+            <Icon name="ic_add" />
           </button>
         </div>
       </div>

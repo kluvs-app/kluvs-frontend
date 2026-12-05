@@ -1,3 +1,5 @@
+import Icon from './Icon'
+
 // Labelled toggle pill — design-system/docs/buttons.md § Toggle. Same shape as TriggerPill
 // (32 high, 1px outline, no fill). Off: grey border and text with the off label. On: copper
 // border and text, a leading check and the on label. The pill is as wide as its widest state:
@@ -30,7 +32,7 @@ export default function TogglePill({ pressed, onChange, offLabel, onLabel, disab
         {offLabel}
       </span>
       <span className={`col-start-1 row-start-1 flex items-center justify-center gap-1 -ml-1 ${pressed ? '' : 'invisible'}`} aria-hidden={!pressed}>
-        <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">check</span>
+        <Icon name="ic_check" size={16} />
         {onLabel}
       </span>
     </button>

@@ -74,12 +74,16 @@ describe('MemberBadge', () => {
 
     it('shows the reading icon', () => {
       render(<MemberBadge member={regular} isOwn={false} isAdmin={false} readingStatus="reading" />)
-      expect(screen.getByTitle('Reading')).toHaveStyle({ opacity: '1' })
+      const icon = screen.getByRole('img', { name: 'Reading' })
+      expect(icon).toHaveAttribute('data-icon', 'ic_reading')
+      expect(icon).not.toHaveClass('opacity-40')
     })
 
     it('shows the dimmed skipping icon', () => {
       render(<MemberBadge member={regular} isOwn={false} isAdmin={false} readingStatus="skipping" />)
-      expect(screen.getByTitle('Skipping')).toHaveStyle({ opacity: '0.4' })
+      const icon = screen.getByRole('img', { name: 'Skipping' })
+      expect(icon).toHaveAttribute('data-icon', 'ic_reading_off')
+      expect(icon).toHaveClass('opacity-40')
     })
   })
 })

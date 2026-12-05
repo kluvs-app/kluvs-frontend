@@ -5,6 +5,7 @@ import { ATTENDANCE_EMPTY_LABEL, ATTENDANCE_EMPTY_PAST_LABEL } from '../constant
 import AvatarStack from './ui/AvatarStack'
 import AttendanceAnswer from './AttendanceAnswer'
 import AttendanceTally from './AttendanceTally'
+import Icon from './ui/Icon'
 
 interface AttendanceCardProps {
   roster: AttendanceRoster
@@ -49,9 +50,7 @@ export default function AttendanceCard({
             <div className="flex-1 min-w-0">
               <AttendanceTally people={people} isPast={isPast} />
             </div>
-            <span className="material-symbols-outlined text-[var(--color-text-meta)]" style={{ fontSize: 20 }} aria-hidden="true">
-              chevron_right
-            </span>
+            <Icon name="ic_chevron_right" className="text-[var(--color-text-meta)]" />
           </button>
         )}
       </div>

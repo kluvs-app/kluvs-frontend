@@ -8,43 +8,14 @@ import { VERSION } from '../../version'
 import SignOutModal from '../modals/SignOutModal'
 import DiscordLinkModal from '../modals/DiscordLinkModal'
 import Avatar from '../ui/Avatar'
-import DiscordIcon from '../icons/DiscordIcon'
-
-// ─── Icons ────────────────────────────────────────────────────────────────────
-// Material Symbols, weight 600, 24px — sourced from public/icons/
-
-const MS_VIEWBOX = "0 -960 960 960"
-
-function IconMe() {
-  return (
-    <svg className="w-5 h-5 shrink-0" viewBox={MS_VIEWBOX} fill="currentColor">
-      <path d="M480-489.61q-74.48 0-126.85-52.37-52.37-52.37-52.37-126.85 0-74.48 52.37-126.56 52.37-52.09 126.85-52.09 74.48 0 126.85 52.09 52.37 52.08 52.37 126.56t-52.37 126.85Q554.48-489.61 480-489.61ZM140.78-131.17v-132.35q0-39.26 20.44-72.17 20.43-32.9 54.3-50.22 63.7-31.57 129.93-47.63 66.24-16.07 134.55-16.07 69.39 0 135.65 15.78 66.26 15.79 128.83 47.35 33.87 17.24 54.3 49.99 20.44 32.75 20.44 72.94v132.38H140.78Z" />
-    </svg>
-  )
-}
-
-function IconClubs() {
-  return (
-    <svg className="w-5 h-5 shrink-0" viewBox={MS_VIEWBOX} fill="currentColor">
-      <path d="M264.65-107 48.74-480l215.91-373h430.7l215.91 373-215.91 373h-430.7Z" />
-    </svg>
-  )
-}
-
-function IconBooks() {
-  return (
-    <svg className="w-5 h-5 shrink-0" viewBox={MS_VIEWBOX} fill="currentColor">
-      <path d="M290.96-60.78q-62.53 0-106.35-43.83-43.83-43.82-43.83-106.35v-538.08q0-62.53 43.83-106.35 43.82-43.83 106.35-43.83h528.26v638.44q-20.76 0-35.29 14.53-14.54 14.53-14.54 35.29 0 20.76 14.54 35.3 14.53 14.53 35.29 14.53v100.35H290.96Zm30.17-300.92h100.35v-437.17H321.13v437.17Zm-30.17 200.57h387.13q-4.18-11.79-6.61-24-2.44-12.22-2.44-26.01 0-12.99 2.09-25.48 2.09-12.5 6.96-24.16H290.96q-21.6 0-35.71 14.53-14.12 14.53-14.12 35.29 0 21.6 14.12 35.71 14.11 14.12 35.71 14.12Z" />
-    </svg>
-  )
-}
+import Icon, { type IconName } from '../ui/Icon'
 
 // ─── Nav items config ─────────────────────────────────────────────────────────
 
-const NAV = [
-  { label: 'Me',    base: '/me',    Icon: IconMe },
-  { label: 'Clubs', base: '/clubs', Icon: IconClubs },
-  { label: 'Books', base: '/books', Icon: IconBooks },
+const NAV: Array<{ label: string; base: string; icon: IconName; iconOutlined: IconName }> = [
+  { label: 'Me',    base: '/me',    icon: 'ic_profile', iconOutlined: 'ic_profile_outlined' },
+  { label: 'Clubs', base: '/clubs', icon: 'ic_club',    iconOutlined: 'ic_club_outlined' },
+  { label: 'Books', base: '/books', icon: 'ic_book',    iconOutlined: 'ic_book_outlined' },
 ]
 
 function getClubsTo(): string {
@@ -105,7 +76,7 @@ export default function AppSidebar() {
 
         {/* Primary nav */}
         <nav className="flex flex-col gap-0.5 px-3" aria-label="Main navigation">
-          {NAV.map(({ label, base, Icon }) => {
+          {NAV.map(({ label, base, icon, iconOutlined }) => {
             const active = location.pathname.startsWith(base)
             const to = label === 'Clubs' ? getClubsTo() : base
             return (
@@ -119,7 +90,7 @@ export default function AppSidebar() {
                 }`}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon />
+                <Icon name={active ? icon : iconOutlined} />
                 {label}
               </Link>
             )
@@ -137,7 +108,7 @@ export default function AppSidebar() {
               onClick={() => setShowDiscordLinkModal(true)}
               className="t-label flex items-center gap-2.5 w-full px-2 py-2 rounded-lg text-discord hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
-              <DiscordIcon className="w-5 h-5 shrink-0" />
+              <Icon name="brand_discord" />
               Connect Discord
             </button>
           )}
@@ -149,9 +120,7 @@ export default function AppSidebar() {
             rel="noopener noreferrer"
             className="t-label flex items-center gap-2.5 w-full px-2 py-2 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
           >
-            <span className="material-symbols-outlined shrink-0" style={{ fontSize: 20 }} aria-hidden="true">
-              help
-            </span>
+            <Icon name="ic_help" />
             Help / FAQ
           </a>
 
@@ -161,16 +130,7 @@ export default function AppSidebar() {
             className="t-label flex items-center gap-2.5 w-full px-2 py-2 rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             aria-label={`Theme: ${themeLabel}. Click to change.`}
           >
-            {resolvedTheme === 'light' && (
-              <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-            )}
-            {resolvedTheme === 'dark' && (
-              <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-            )}
+            <Icon name={resolvedTheme === 'dark' ? 'ic_theme_dark' : 'ic_theme_light'} />
             {themeLabel}
           </button>
 
@@ -179,9 +139,7 @@ export default function AppSidebar() {
             onClick={() => setShowSignOutModal(true)}
             className="t-label flex items-center gap-2.5 w-full px-2 py-2 rounded-lg text-[var(--color-text-secondary)] hover:text-danger hover:bg-[var(--color-bg-elevated)] transition-colors"
           >
-            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
-            </svg>
+            <Icon name="ic_sign_out" />
             Sign Out
           </button>
 

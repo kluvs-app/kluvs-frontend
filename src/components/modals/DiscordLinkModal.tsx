@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { supabase } from '../../supabase'
 import KluvsSpinner from '../KluvsSpinner'
 import BaseModal from './BaseModal'
-import DiscordIcon from '../icons/DiscordIcon'
 import Button from '../ui/Button'
+import Icon from '../ui/Icon'
 
 interface DiscordLinkModalProps {
   isOpen: boolean
@@ -78,7 +78,7 @@ export default function DiscordLinkModal({ isOpen, onClose }: DiscordLinkModalPr
             </>
           ) : (
             <>
-              <DiscordIcon className="h-5 w-5" />
+              <Icon name="brand_discord" />
               <span>Sign in with Discord</span>
             </>
           )}

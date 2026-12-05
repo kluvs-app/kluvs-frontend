@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Icon from './ui/Icon'
 
 // Spoiler cover — design-system/docs/posts.md § 2 (component.spoiler-cover.*).
 // Hidden: a solid card block with a dashed divider border in place of the body; the whole
@@ -19,9 +20,7 @@ export default function SpoilerCover({ revealed, onReveal, onHide, children }: S
         onClick={onReveal}
         className="no-touch-target w-full flex items-center gap-3 text-left bg-[var(--color-bg-raised)] border border-dashed border-[var(--color-divider)] rounded-input px-4 py-[14px]"
       >
-        <span className="material-symbols-outlined text-[var(--color-text-meta)] shrink-0" style={{ fontSize: 20 }} aria-hidden="true">
-          visibility_off
-        </span>
+        <Icon name="ic_visibility_off" className="text-[var(--color-text-meta)]" />
         <span className="flex flex-col">
           <span className="t-label text-[var(--color-label-variant)]">Contains spoilers</span>
           <span className="t-caption">Click to reveal</span>
@@ -33,9 +32,7 @@ export default function SpoilerCover({ revealed, onReveal, onHide, children }: S
   return (
     <div className="border-l-2 border-[var(--color-divider)] pl-3">
       <div className="flex items-center gap-1.5 mb-1">
-        <span className="material-symbols-outlined text-[var(--color-text-meta)]" style={{ fontSize: 16 }} aria-hidden="true">
-          visibility
-        </span>
+        <Icon name="ic_visibility" size={16} className="text-[var(--color-text-meta)]" />
         <span className="t-eyebrow flex-1 text-[var(--color-text-meta)]">Spoilers</span>
         <button
           type="button"

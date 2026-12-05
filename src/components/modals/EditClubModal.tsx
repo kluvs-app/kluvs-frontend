@@ -4,8 +4,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import type { Club, ClubUpdateResponse, DiscordGuild } from '../../types'
 import KluvsSpinner from '../KluvsSpinner'
 import BaseModal from './BaseModal'
-import DiscordIcon from '../icons/DiscordIcon'
 import Button from '../ui/Button'
+import Icon from '../ui/Icon'
 
 interface EditClubModalProps {
   isOpen: boolean
@@ -191,7 +191,7 @@ export default function EditClubModal({
             style={{ background: 'var(--color-bg-elevated)', border: '1px solid var(--color-divider)' }}
           >
             <div className="flex items-center gap-2">
-              <DiscordIcon className="w-4 h-4 shrink-0 text-discord" />
+              <Icon name="brand_discord" size={16} className="text-discord" />
               <span className="t-eyebrow" style={{
                 color: 'var(--color-text-secondary)',
               }}>Discord</span>
@@ -233,9 +233,7 @@ export default function EditClubModal({
                           <option key={g.id} value={g.id}>{g.name}</option>
                         ))}
                       </select>
-                      <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-secondary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-                      </svg>
+                      <Icon name="ic_chevron_down" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]" />
                     </div>
                   </div>
                 )}
@@ -263,9 +261,7 @@ export default function EditClubModal({
                           <option key={ch.id} value={ch.id}>#{ch.name}</option>
                         ))}
                       </select>
-                      <svg className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-secondary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-                      </svg>
+                      <Icon name="ic_chevron_down" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]" />
                     </div>
                   </div>
                 )}

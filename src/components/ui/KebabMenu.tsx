@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import Icon from './Icon'
 
 export interface KebabMenuItem {
   label: string
@@ -36,11 +37,7 @@ export default function KebabMenu({ items, label = 'Open menu' }: KebabMenuProps
         aria-label={label}
         className="inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors duration-[120ms] hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]"
       >
-        <span className="flex items-center gap-0.5">
-          <span className="w-0.5 h-0.5 rounded-full bg-current" />
-          <span className="w-0.5 h-0.5 rounded-full bg-current" />
-          <span className="w-0.5 h-0.5 rounded-full bg-current" />
-        </span>
+        <Icon name="ic_more" size={16} />
       </button>
 
       {isOpen && (
