@@ -10,6 +10,11 @@ describe('KebabMenu', () => {
       expect(screen.getByRole('button', { name: /open menu/i })).toBeInTheDocument()
     })
 
+    it('takes a custom accessible label', () => {
+      render(<KebabMenu items={[{ label: 'Edit', onClick: vi.fn() }]} label="Post options" />)
+      expect(screen.getByRole('button', { name: 'Post options' })).toBeInTheDocument()
+    })
+
     it('does not render menu items before trigger is clicked', () => {
       render(<KebabMenu items={[{ label: 'Edit', onClick: vi.fn() }]} />)
       expect(screen.queryByText('Edit')).not.toBeInTheDocument()

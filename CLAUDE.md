@@ -41,10 +41,9 @@ src/
 ├── supabase.ts        # Supabase client + invokeFunction<T>() (every Edge Function call)
 ├── index.css          # theme tokens (--color-*) + t-* typography families
 ├── components/
-│   ├── ui/            # generic primitives, no domain knowledge (Button, Avatar, KebabMenu…)
+│   ├── ui/            # generic primitives, no domain knowledge (Button, Avatar, Icon, KebabMenu…)
 │   ├── modals/        # BaseModal + one file per modal
 │   ├── layout/        # AppShell, AppSidebar, MobileTopBar
-│   ├── icons/         # SVG icon components
 │   └── *.tsx          # domain-aware components (BookCard, ShelfPill, MemberBadge…)
 ├── pages/             # one component per route
 ├── contexts/          # AuthContext, ThemeContext, MobileTopBarContext

@@ -24,6 +24,7 @@ import EmptyState from '../components/ui/EmptyState'
 import ErrorState from '../components/ui/ErrorState'
 import { useAuth } from '../contexts/AuthContext'
 import ShelfPill from '../components/ShelfPill'
+import Icon from '../components/ui/Icon'
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -50,9 +51,7 @@ function LikePill({ liked, onClick, disabled }: {
           : 'border-[var(--color-divider)] text-[var(--color-text-secondary)] hover:border-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]'
       }`}
     >
-      <svg className="w-4 h-4" viewBox="0 0 24 24" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 21s-7-4.35-9.5-8.5C.93 9.36 2.5 6 5.6 6 7.6 6 9 7.1 12 10c3-2.9 4.4-4 6.4-4 3.1 0 4.67 3.36 3.1 6.5C19 16.65 12 21 12 21z" />
-      </svg>
+      <Icon name={liked ? 'ic_like' : 'ic_like_outlined'} size={16} />
     </button>
   )
 }
@@ -451,9 +450,7 @@ export default function BooksPage() {
             aria-label="Search for a book"
             className="flex items-center justify-center w-10 h-10 shrink-0 rounded-btn border border-[var(--color-divider)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-text-secondary)] transition-colors"
           >
-            <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+            <Icon name="ic_search" size={18} />
           </button>
         </div>
 
@@ -468,9 +465,7 @@ export default function BooksPage() {
             aria-label="Back to My Shelf"
             className="flex items-center justify-center w-10 h-10 shrink-0 rounded-btn text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors -ml-2"
           >
-            <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15.75 19.5L8.25 12l7.5-7.5" />
-            </svg>
+            <Icon name="ic_back" size={18} />
           </button>
           <div className="relative flex-1 group">
             <input
@@ -491,15 +486,11 @@ export default function BooksPage() {
                   aria-label="Clear search"
                   className="flex items-center justify-center hover:text-[var(--color-text-primary)] transition-colors"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <Icon name="ic_close" size={16} />
                 </button>
               ) : (
                 !searching && (
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
+                  <Icon name="ic_search" size={16} />
                 )
               )}
             </div>
@@ -623,9 +614,7 @@ export default function BooksPage() {
                 aria-label="Close"
                 className="flex w-8 h-8 items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
               >
-                <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
+                <Icon name="ic_close" size={18} />
               </button>
             </div>
 
@@ -849,9 +838,7 @@ export default function BooksPage() {
           showBackToTop ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
         }`}
       >
-        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4.5 15.75l7.5-7.5 7.5 7.5" />
-        </svg>
+        <Icon name="ic_chevron_up" />
       </button>
 
     </div>

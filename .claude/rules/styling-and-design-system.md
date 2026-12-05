@@ -16,7 +16,7 @@ paths:
 - Use theme tokens through Tailwind arbitrary values: `bg-[var(--color-bg-raised)]`, `text-[var(--color-text-secondary)]`, `border-[var(--color-divider)]`. The Tailwind palette names (`bg-primary`, `text-danger`, `rounded-btn`, `rounded-input`, `rounded-card`) are fine too.
 - Use inline `style={{}}` **only for computed or dynamic values** (a size from props, a color picked at runtime). Static styling goes in `className`.
 - Don't use raw hex values. Exceptions:
-  - third-party brand marks: the Google "G" SVG and Apple glyph in `LoginPage`, and top.gg pink on `DiscordPage`
+  - top.gg pink on `DiscordPage`
   - the device-frame illustration in the `LandingPage` phone mockup
   - CSS-var fallbacks (`var(--color-primary, #D16D30)`)
 - Theme: `ThemeContext` supports `'light' | 'dark' | 'system'`. It persists to localStorage `kluvs-theme` and toggles the `dark` class on `<html>` (`darkMode: 'class'`). Tokens are redefined under `.dark` in `index.css`.
@@ -40,7 +40,7 @@ Every piece of text uses a design-system **family/rung** (`design-system/docs/ty
   - dates, ISBNs and IDs are `t-mono`
 - **One family per element.** To change size at a breakpoint, switch rungs (`lg:t-title-l`), never raw px.
 - **Color is separate.** `t-caption` and `t-fine-print` bake in the muted color. Add an explicit color class (or `text-inherit`) when you need something else. Other families take their color from context.
-- **Exempt:** Avatar initials (sized per `design-system/docs/avatars.md`, e.g. `ui/Avatar.tsx` and the EditProfileModal avatar) and Material Symbols icon sizes (`style={{ fontSize: 20 }}`). Markdown `prose` is themed to the families in `tailwind.config.js`.
+- **Exempt:** Avatar initials (sized per `design-system/docs/avatars.md`, e.g. `ui/Avatar.tsx` and the EditProfileModal avatar). Markdown `prose` is themed to the families in `tailwind.config.js`.
 
 ## Buttons
 Use the family in `src/components/ui/Button.tsx` (`design-system/docs/buttons.md`). Don't hand-write button class strings.
@@ -53,7 +53,7 @@ Use the family in `src/components/ui/Button.tsx` (`design-system/docs/buttons.md
   - `social`: OAuth providers; brand colors come from `className`
 - There is one size: 40 high, radius 12 (`rounded-btn`), 24px side padding (12 for `text`). Don't pass size, padding, height, type or weight overrides; the label is `t-label`. Filled variants use `--color-on-primary` text. Never write raw `bg-primary … text-white` button strings.
 - One-shot pills ("Copy", "Copy Club ID") use `TriggerPill`. The shelf menu is `ShelfPill` (dropdown, 34 high).
-- Segmented controls stay hand-written (34 high). Icon-only buttons stay raw: an outlined icon button is 40×40 with a 20px icon; prefer Material Symbols.
+- Segmented controls stay hand-written (34 high). Icon-only buttons stay raw: an outlined icon button is 40×40 with a 20px icon.
 - Labels never end in an ellipsis except while loading ("Deleting…").
 
 ## Motion
@@ -63,10 +63,10 @@ Use the design-system motion tokens (`tokens.json` → `motion`):
 - Don't use Tailwind's stock `duration-150/200/300`. Note that `duration-120` is not a Tailwind 3 default and generates nothing.
 
 ## Icons & brand assets
-- Icons:
-  - UI icons are Material Symbols Outlined (font loaded in `index.html`), or SVGs in `public/icons/`.
-  - Inline brand icons live in `components/icons/`.
-  - The user supplies new icon assets. Ask and wait; don't invent SVGs.
+- Icons (`design-system/docs/icons.md`):
+  - Every icon is drawn with `components/ui/Icon.tsx` (`<Icon name="ic_club" size={16} />`). It tints the file with `currentColor` and mirrors the registry's "mirror" icons in RTL.
+  - Kluvs icons are `public/icons/ic_<name>.svg` and other companies' marks `public/brands/brand_<name>.svg`, copied from `design-system/assets/` under the same names. Copy a new one there and add its name to `Icon.tsx`; delete files no longer used.
+  - No icon fonts, inline `<svg>` icons or other icon libraries. An icon the registry lacks is added to the design system first.
 - Brand assets:
   - `public/kluvs-lockup-*.svg` and `public/kluvs-wordmark-*.svg` are copied from `design-system/assets/`. Update them there first.
   - Lockup naming is inverted: `-light` has cream text (for dark surfaces), and `-dark` has dark text (for light surfaces).

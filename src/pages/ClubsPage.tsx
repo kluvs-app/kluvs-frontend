@@ -10,6 +10,7 @@ import RoleEyebrow from '../components/ui/RoleEyebrow'
 import AvatarStack from '../components/ui/AvatarStack'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/ui/EmptyState'
+import Icon from '../components/ui/Icon'
 
 interface ClubsPageProps {
   openNewModal?: boolean
@@ -154,7 +155,7 @@ export default function ClubsPage({ openNewModal = false }: ClubsPageProps) {
                 </div>
 
                 {/* Chevron */}
-                <div className="t-body-l text-[var(--color-text-secondary)] flex-shrink-0">›</div>
+                <Icon name="ic_chevron_right" className="text-[var(--color-text-secondary)]" />
               </Link>
             )
           })}

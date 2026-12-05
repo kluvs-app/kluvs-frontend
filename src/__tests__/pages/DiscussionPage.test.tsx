@@ -1,11 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '../utils/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, within, act } from '../utils/test-utils'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import ClubLayout from '../../pages/ClubLayout'
 import DiscussionPage from '../../pages/DiscussionPage'
 import { FunctionError } from '../../supabase'
-import type { DiscussionDetail } from '../../types'
+import type { BoardFeedResponse, BoardPost, DiscussionDetail } from '../../types'
 import { mockAdminMember, mockRegularMember, mockClub, mockDiscussion } from '../utils/mocks'
 
 vi.mock('../../supabase', () => {
@@ -72,8 +72,28 @@ const makeDetail = (overrides: Partial<DiscussionDetail> = {}): DiscussionDetail
   ...overrides,
 })
 
+const makePost = (id: string, overrides: Partial<BoardPost> = {}): BoardPost => ({
+  id,
+  club_id: 'club-1',
+  discussion_id: 'discussion-1',
+  kind: 'post',
+  content: `Post ${id}`,
+  has_spoilers: false,
+  author: { member_id: 3, name: 'Jane Smith', handle: 'jane_smith', avatar_path: null },
+  created_at: new Date().toISOString(),
+  edited_at: null,
+  ...overrides,
+})
+
+const makeReady = (id: string, memberId: number, name: string): BoardPost => makePost(id, {
+  kind: 'ready',
+  content: null,
+  author: { member_id: memberId, name, handle: name.toLowerCase().replace(' ', '_'), avatar_path: null },
+})
+
 let mockSupabase: any
 let detail: DiscussionDetail
+let feed: BoardFeedResponse
 let signedInMember = mockAdminMember
 
 beforeEach(async () => {
@@ -82,6 +102,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   mockNavigate.mockReset()
   detail = makeDetail()
+  feed = { posts: [], next_cursor: null, my_ready: false }
   signedInMember = mockAdminMember
 
   mockSupabase.auth.getSession.mockResolvedValue({
@@ -95,6 +116,7 @@ beforeEach(async () => {
     if (endpoint.includes('member?user_id=')) return Promise.resolve({ data: signedInMember, error: null })
     if (endpoint.startsWith('discussion?id=')) return Promise.resolve({ data: detail, error: null })
     if (endpoint.startsWith('club?id=')) return Promise.resolve({ data: mockClub, error: null })
+    if (endpoint.startsWith('board-post?discussion_id=')) return Promise.resolve({ data: feed, error: null })
     return Promise.resolve({ data: null, error: null })
   })
 })
@@ -137,7 +159,7 @@ describe('DiscussionPage', () => {
       expect(screen.getByText('Discord Voice Channel')).toBeInTheDocument()
       expect(screen.getAllByText('The Great Gatsby').length).toBeGreaterThan(0)
       expect(screen.getAllByText('Are you going?').length).toBeGreaterThan(0)
-      expect(screen.getByRole('textbox', { name: /my notes/i })).toBeInTheDocument()
+      expect(screen.getByRole('textbox', { name: /my notes/i, hidden: true })).toBeInTheDocument()
       expect(screen.getByText('Only you can see your notes.')).toBeInTheDocument()
 
       const discussionCalls = endpoints().filter((e: string) => e.startsWith('discussion'))
@@ -158,8 +180,10 @@ describe('DiscussionPage', () => {
           visibility: 'private', created_at: futureDate, updated_at: futureDate,
         },
       })
+      const user = userEvent.setup()
       renderPage()
-      expect(await screen.findByRole('textbox', { name: /my notes/i })).toHaveValue('Bring snacks')
+      await user.click(await screen.findByRole('tab', { name: 'My Notes' }))
+      expect(screen.getByRole('textbox', { name: /my notes/i })).toHaveValue('Bring snacks')
     })
 
     it('sets the mobile top bar back to the club when opened directly', async () => {
@@ -381,6 +405,333 @@ describe('DiscussionPage', () => {
       const dialog = screen.getByRole('dialog')
       expect(within(dialog).getByText('Attendance · 1')).toBeInTheDocument()
       expect(within(dialog).getByText('Jane Smith')).toBeInTheDocument()
+    })
+  })
+  describe('Tabs', () => {
+    it('opens on the Board and switches to My Notes', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      const board = await screen.findByRole('tab', { name: 'Board' })
+      expect(board).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('tabpanel', { name: 'Board' })).toBeVisible()
+
+      await user.click(screen.getByRole('tab', { name: 'My Notes' }))
+      expect(screen.getByRole('tab', { name: 'My Notes' })).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByRole('textbox', { name: /my notes/i })).toBeVisible()
+    })
+  })
+
+  describe('Board', () => {
+    const boardCalls = () => endpoints().filter((e: string) => e.startsWith('board-post?'))
+    const withImpl = (override: (endpoint: string, options: any) => Promise<any> | undefined) => {
+      const base = mockSupabase.functions.invoke.getMockImplementation()
+      mockSupabase.functions.invoke.mockImplementation((endpoint: string, options: any) =>
+        override(endpoint, options) ?? base(endpoint, options)
+      )
+    }
+
+    it('requests the first page alongside the discussion, before the discussion has loaded', async () => {
+      withImpl(endpoint => endpoint.startsWith('discussion?id=') ? new Promise(() => {}) : undefined)
+      renderPage()
+      await screen.findByText(/loading discussion/i)
+      await waitFor(() => expect(boardCalls()).toEqual(['board-post?discussion_id=discussion-1&limit=20']))
+    })
+
+    it('shows the header and attendance while only the Board waits', async () => {
+      withImpl(endpoint => endpoint.startsWith('board-post?') ? new Promise(() => {}) : undefined)
+      renderPage()
+      expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+      expect(screen.getAllByText('Are you going?').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/share a thought/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /i’m ready/i })).not.toBeInTheDocument()
+    })
+
+    it('shows the empty state with the composer and Ready row', async () => {
+      renderPage()
+      expect(await screen.findByText('Start the conversation.')).toBeInTheDocument()
+      expect(screen.getByText('Nobody has posted yet.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /share a thought/i })).toBeInTheDocument()
+      expect(screen.getByText('Done the reading? Let the club know.')).toBeInTheDocument()
+    })
+
+    it('shows a section error with Retry and hides the composer and Ready row', async () => {
+      const user = userEvent.setup()
+      let fail = true
+      withImpl(endpoint => endpoint.startsWith('board-post?')
+        ? Promise.resolve(fail ? { data: null, error: new Error('Board is down') } : { data: feed, error: null })
+        : undefined)
+      renderPage()
+      expect(await screen.findByText('Board is down')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /share a thought/i })).not.toBeInTheDocument()
+      expect(screen.queryByText('Done the reading? Let the club know.')).not.toBeInTheDocument()
+      // The rest of the screen still shows
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+
+      fail = false
+      await user.click(screen.getByRole('button', { name: 'Retry' }))
+      expect(await screen.findByText('Start the conversation.')).toBeInTheDocument()
+    })
+
+    it('renders posts and Ready entries newest first and drops entries of unknown kinds', async () => {
+      feed = {
+        posts: [
+          makePost('p1', { content: 'Loved chapter three' }),
+          { ...makePost('x1', { content: 'A poll nobody can draw yet' }), kind: 'poll' } as unknown as BoardPost,
+          makeReady('r1', 3, 'Jane Smith'),
+        ],
+        next_cursor: null,
+        my_ready: false,
+      }
+      renderPage()
+      expect(await screen.findByText('Loved chapter three')).toBeInTheDocument()
+      expect(screen.getByText('is ready for this discussion')).toBeInTheDocument()
+      expect(screen.queryByText('A poll nobody can draw yet')).not.toBeInTheDocument()
+      expect(within(screen.getByRole('list', { name: 'Board' })).getAllByRole('listitem')).toHaveLength(2)
+    })
+
+    describe('paging', () => {
+      let observerCallback: IntersectionObserverCallback | null
+      const original = global.IntersectionObserver
+
+      beforeEach(() => {
+        observerCallback = null
+        global.IntersectionObserver = class {
+          constructor(cb: IntersectionObserverCallback) { observerCallback = cb }
+          observe = vi.fn()
+          unobserve = vi.fn()
+          disconnect = vi.fn()
+        } as any
+      })
+      afterEach(() => { global.IntersectionObserver = original })
+
+      const scrollToEnd = () => act(async () => {
+        observerCallback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      })
+
+      it('loads the next page at the end of the feed, skips duplicates and stops on the last page', async () => {
+        withImpl(endpoint => {
+          if (!endpoint.startsWith('board-post?')) return undefined
+          return Promise.resolve(endpoint.includes('cursor=c1')
+            ? { data: { posts: [makePost('p2'), makePost('p3')], next_cursor: null, my_ready: false }, error: null }
+            : { data: { posts: [makePost('p1'), makePost('p2')], next_cursor: 'c1', my_ready: false }, error: null })
+        })
+        renderPage()
+        expect(await screen.findByText('Post p1')).toBeInTheDocument()
+        expect(screen.getByTestId('board-sentinel')).toBeInTheDocument()
+
+        await scrollToEnd()
+        expect(await screen.findByText('Post p3')).toBeInTheDocument()
+        expect(boardCalls()).toEqual([
+          'board-post?discussion_id=discussion-1&limit=20',
+          'board-post?discussion_id=discussion-1&limit=20&cursor=c1',
+        ])
+        expect(screen.getAllByText('Post p2')).toHaveLength(1)
+        expect(screen.queryByTestId('board-sentinel')).not.toBeInTheDocument()
+      })
+
+      it('offers a Retry when the next page fails', async () => {
+        const user = userEvent.setup()
+        let failMore = true
+        withImpl(endpoint => {
+          if (!endpoint.startsWith('board-post?')) return undefined
+          if (endpoint.includes('cursor=c1')) {
+            return Promise.resolve(failMore
+              ? { data: null, error: new Error('nope') }
+              : { data: { posts: [makePost('p2')], next_cursor: null, my_ready: false }, error: null })
+          }
+          return Promise.resolve({ data: { posts: [makePost('p1')], next_cursor: 'c1', my_ready: false }, error: null })
+        })
+        renderPage()
+        await screen.findByText('Post p1')
+        await scrollToEnd()
+        expect(await screen.findByText('Couldn’t load more posts.')).toBeInTheDocument()
+
+        failMore = false
+        await user.click(screen.getByRole('button', { name: 'Retry' }))
+        expect(await screen.findByText('Post p2')).toBeInTheDocument()
+      })
+    })
+
+    describe('Ready', () => {
+      it('marks the member ready and puts their entry at the top', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makePost('p1')], next_cursor: null, my_ready: false }
+        withImpl((endpoint, options) => endpoint === 'discussion-ready' && options?.method === 'POST'
+          ? Promise.resolve({ data: makeReady('r-me', 1, 'Admin User'), error: null })
+          : undefined)
+        renderPage()
+        await user.click(await screen.findByRole('button', { name: /i’m ready/i }))
+
+        expect(mockSupabase.functions.invoke).toHaveBeenCalledWith(
+          'discussion-ready',
+          expect.objectContaining({ method: 'POST', body: { discussion_id: 'discussion-1' } })
+        )
+        const items = await waitFor(() => {
+          const li = within(screen.getByRole('list', { name: 'Board' })).getAllByRole('listitem')
+          expect(li).toHaveLength(2)
+          return li
+        })
+        expect(items[0]).toHaveTextContent('You are ready for this discussion')
+        expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('Ready')
+      })
+
+      it('clears the member’s Ready entry when turned off', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makeReady('r-me', 1, 'Admin User'), makePost('p1')], next_cursor: null, my_ready: true }
+        renderPage()
+        await screen.findByText('You')
+        await user.click(screen.getByRole('button', { pressed: true }))
+
+        expect(mockSupabase.functions.invoke).toHaveBeenCalledWith(
+          'discussion-ready?discussion_id=discussion-1',
+          expect.objectContaining({ method: 'DELETE' })
+        )
+        await waitFor(() => expect(screen.queryByText('are ready for this discussion')).not.toBeInTheDocument())
+        expect(screen.getByText('Post p1')).toBeInTheDocument()
+      })
+
+      it('reloads the discussion on a 409 and keeps the Board as it was', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makePost('p1')], next_cursor: null, my_ready: false }
+        withImpl(endpoint => {
+          if (endpoint === 'discussion-ready') {
+            detail = makeDetail({ scheduled_at: '2024-06-15T19:30:00Z' })
+            return Promise.resolve({ data: null, error: new FunctionError('Discussion has started', 409) })
+          }
+          return undefined
+        })
+        renderPage()
+        await user.click(await screen.findByRole('button', { name: /i’m ready/i }))
+
+        await waitFor(() => expect(endpoints().filter((e: string) => e.startsWith('discussion?id='))).toHaveLength(2))
+        await waitFor(() => expect(screen.queryByText('Done the reading? Let the club know.')).not.toBeInTheDocument())
+        expect(screen.getByText('Past Discussion')).toBeInTheDocument()
+        expect(within(screen.getByRole('list', { name: 'Board' })).getAllByRole('listitem')).toHaveLength(1)
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+
+      it('hides the Ready row and uses the past tense once the discussion has happened', async () => {
+        detail = makeDetail({ scheduled_at: '2024-06-15T19:30:00Z' })
+        feed = { posts: [makeReady('r1', 3, 'Jane Smith'), makeReady('r-me', 1, 'Admin User')], next_cursor: null, my_ready: true }
+        renderPage()
+        expect(await screen.findByText('was ready for this discussion')).toBeInTheDocument()
+        expect(screen.getByText('were ready for this discussion')).toBeInTheDocument()
+        expect(screen.queryByText('Done the reading? Let the club know.')).not.toBeInTheDocument()
+        // Posting stays open
+        expect(screen.getByRole('button', { name: /share a thought/i })).toBeInTheDocument()
+      })
+    })
+
+    describe('posting', () => {
+      it('creates a post and puts it at the top', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makePost('p1')], next_cursor: null, my_ready: false }
+        withImpl((endpoint, options) => endpoint === 'board-post' && options?.method === 'POST'
+          ? Promise.resolve({
+              data: makePost('new', {
+                content: options.body.content,
+                author: { member_id: 1, name: 'Admin User', handle: 'admin_handle', avatar_path: null },
+              }),
+              error: null,
+            })
+          : undefined)
+        renderPage()
+        await user.click(await screen.findByRole('button', { name: /share a thought/i }))
+        await user.type(screen.getByRole('textbox', { name: 'New post' }), 'First impressions')
+        await user.click(screen.getByRole('button', { name: 'Post' }))
+
+        expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('board-post', expect.objectContaining({
+          method: 'POST',
+          body: { discussion_id: 'discussion-1', content: 'First impressions', has_spoilers: false },
+        }))
+        await waitFor(() => {
+          const items = within(screen.getByRole('list', { name: 'Board' })).getAllByRole('listitem')
+          expect(items[0]).toHaveTextContent('First impressions')
+        })
+        expect(screen.queryByRole('textbox', { name: 'New post' })).not.toBeInTheDocument()
+      })
+
+      it('edits the author’s post in place', async () => {
+        const user = userEvent.setup()
+        const own = makePost('p-own', {
+          content: 'Original',
+          author: { member_id: 1, name: 'Admin User', handle: 'admin_handle', avatar_path: null },
+        })
+        feed = { posts: [makePost('p1'), own], next_cursor: null, my_ready: false }
+        withImpl((endpoint, options) => endpoint === 'board-post' && options?.method === 'PUT'
+          ? Promise.resolve({ data: { ...own, content: options.body.content, edited_at: new Date().toISOString() }, error: null })
+          : undefined)
+        renderPage()
+        const article = await screen.findByRole('article', { name: 'Post by Admin User' })
+        await user.click(within(article).getByRole('button', { name: 'Post options' }))
+        await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+        const field = screen.getByRole('textbox', { name: 'Edit post' })
+        expect(field).toHaveValue('Original')
+        await user.clear(field)
+        await user.type(field, 'Revised')
+        await user.click(screen.getByRole('button', { name: 'Save' }))
+
+        expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('board-post', expect.objectContaining({
+          method: 'PUT',
+          body: { id: 'p-own', content: 'Revised', has_spoilers: false },
+        }))
+        const items = await waitFor(() => {
+          const li = within(screen.getByRole('list', { name: 'Board' })).getAllByRole('listitem')
+          expect(li[1]).toHaveTextContent('Revised')
+          return li
+        })
+        expect(items[1]).toHaveTextContent('edited')
+      })
+
+      it('deletes a post after confirming', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makePost('p1'), makePost('p2')], next_cursor: null, my_ready: false }
+        renderPage()
+        const article = await screen.findAllByRole('article')
+        await user.click(within(article[0]).getByRole('button', { name: 'Post options' }))
+        await user.click(screen.getByRole('button', { name: 'Delete' }))
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Post' }))
+
+        expect(mockSupabase.functions.invoke).toHaveBeenCalledWith('board-post?id=p1', expect.objectContaining({ method: 'DELETE' }))
+        await waitFor(() => expect(screen.queryByText('Post p1')).not.toBeInTheDocument())
+        expect(screen.getByText('Post p2')).toBeInTheDocument()
+      })
+    })
+
+    describe('overflow rules', () => {
+      const own = (memberId: number, name: string) => makePost(`own-${memberId}`, {
+        author: { member_id: memberId, name, handle: 'me', avatar_path: null },
+      })
+
+      it('gives members nothing on other people’s posts and Edit + Delete on their own', async () => {
+        const user = userEvent.setup()
+        signedInMember = mockRegularMember
+        detail = makeDetail({ my_role: 'member' })
+        feed = { posts: [makePost('p1'), own(2, 'Regular User'), makeReady('r1', 3, 'Jane Smith')], next_cursor: null, my_ready: false }
+        renderPage()
+
+        const others = await screen.findByRole('article', { name: 'Post by Jane Smith' })
+        expect(within(others).queryByRole('button', { name: 'Post options' })).not.toBeInTheDocument()
+
+        await user.click(within(screen.getByRole('article', { name: 'Post by Regular User' })).getByRole('button', { name: 'Post options' }))
+        expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+        // One overflow on the Board: the member's own post (Ready entries never have one)
+        expect(screen.getAllByRole('button', { name: 'Post options' })).toHaveLength(1)
+      })
+
+      it('gives owners and admins only Delete on other people’s posts', async () => {
+        const user = userEvent.setup()
+        feed = { posts: [makePost('p1'), makeReady('r1', 3, 'Jane Smith')], next_cursor: null, my_ready: false }
+        renderPage()
+
+        const others = await screen.findByRole('article', { name: 'Post by Jane Smith' })
+        await user.click(within(others).getByRole('button', { name: 'Post options' }))
+        expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+        expect(screen.getAllByRole('button', { name: 'Post options' })).toHaveLength(1)
+      })
     })
   })
 })

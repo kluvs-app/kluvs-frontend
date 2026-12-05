@@ -5,6 +5,7 @@ import Header from '../components/Header'
 import Footer from '../components/Footer'
 import { faqCategories } from '../content/faq'
 import { card } from '../constants/marketingStyles'
+import Icon from '../components/ui/Icon'
 
 // FAQ answers only link to other pages of this site (e.g. /privacy), so route them through
 // the router. A content test enforces that answers contain no external links.
@@ -65,19 +66,12 @@ export default function FaqPage() {
                       onClick={() => copyQuestionUrl(item.id)}
                       className="hidden lg:flex absolute -left-9 top-4 w-7 h-7 items-center justify-center rounded-btn text-[var(--color-text-meta)] hover:text-[var(--color-text-primary)] opacity-0 group-hover/item:opacity-100 focus:opacity-100 transition-opacity"
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">
-                        link
-                      </span>
+                      <Icon name="ic_link" size={18} />
                     </a>
                     <details id={item.id} className={`${card} group scroll-mt-24`}>
                       <summary className="cursor-pointer list-none px-5 py-4 flex items-center justify-between gap-4 t-label text-[var(--color-text-primary)]">
                         <span>{item.question}</span>
-                        <span
-                          className="material-symbols-outlined text-[var(--color-text-meta)] transition-transform group-open:rotate-180"
-                          aria-hidden="true"
-                        >
-                          expand_more
-                        </span>
+                        <Icon name="ic_chevron_down" size={24} className="text-[var(--color-text-meta)] transition-transform group-open:rotate-180" />
                       </summary>
                       <div className="px-5 pb-5 prose prose-neutral dark:prose-invert max-w-none prose-a:text-primary hover:prose-a:text-primary-hover">
                         <ReactMarkdown components={markdownComponents}>{item.answer}</ReactMarkdown>

@@ -14,7 +14,7 @@ import KebabMenu from '../components/ui/KebabMenu'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
 import EmptyState from '../components/ui/EmptyState'
 import { isPast, parseScheduledAt } from '../utils/dates'
-import DiscordIcon from '../components/icons/DiscordIcon'
+import Icon from '../components/ui/Icon'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -310,7 +310,7 @@ export default function ProfilePage() {
               }}>
                 {handle}
                 {member?.discord_id && (
-                  <DiscordIcon className="w-[13px] h-[13px] shrink-0 text-discord" />
+                  <Icon name="brand_discord" size={13} className="text-discord" />
                 )}
               </p>
             )}
@@ -346,7 +346,7 @@ export default function ProfilePage() {
             }}>
               {handle}
               {member?.discord_id && (
-                <DiscordIcon className="w-[14px] h-[14px] shrink-0 text-discord" />
+                <Icon name="brand_discord" size={14} className="text-discord" />
               )}
             </p>
           )}

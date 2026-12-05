@@ -9,8 +9,8 @@ describe('KluvsReadBadge', () => {
     expect(badge).toHaveAttribute('title', 'Read with Kluvs')
   })
 
-  it('renders the hexagon icon', () => {
+  it('renders the club icon', () => {
     render(<KluvsReadBadge label="Read with Kluvs" />)
-    expect(screen.getByLabelText('Read with Kluvs').querySelector('svg')).toBeInTheDocument()
+    expect(screen.getByLabelText('Read with Kluvs').querySelector('[data-icon="ic_club"]')).toBeInTheDocument()
   })
 })

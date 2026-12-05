@@ -47,6 +47,9 @@ export type DiscordGuild = Schemas['DiscordGuildWithChannels']
 export type BookVolumeInfo = Schemas['BookVolumeInfo']
 export type AuthorInfo = Schemas['AuthorInfo']
 export type AuthorBook = Schemas['AuthorBook']
+/** An entry on a discussion's Board: a written post or a Ready entry (spec: `BoardPost`). */
+export type BoardPost = Schemas['BoardPost']
+export type BoardPostKind = BoardPost['kind']
 
 // ── Response envelopes ──────────────────────────────────────────────────────
 
@@ -83,3 +86,8 @@ export type ProgressDeleteResponse = Schemas['ProgressDeleteResponse']
 /** Spec: `DiscussionAttendanceRosterResponse`. */
 export type AttendanceRoster = Schemas['DiscussionAttendanceRosterResponse']
 export type DiscussionAttendanceRecord = Schemas['DiscussionAttendance']
+/** Spec: `BoardFeedResponse` (GET /board-post). */
+export type BoardFeedResponse = Schemas['BoardFeedResponse']
+export type BoardPostCreateRequest = Schemas['BoardPostCreateRequest']
+export type BoardPostUpdateRequest = Schemas['BoardPostUpdateRequest']
+export type DiscussionReadyRequest = Schemas['DiscussionReadyRequest']

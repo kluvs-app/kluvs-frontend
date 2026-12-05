@@ -1,4 +1,4 @@
-import DiscordIcon from './icons/DiscordIcon'
+import Icon from './ui/Icon'
 
 function ConnectorTrack({ label }: { label: string }) {
   return (
@@ -13,14 +13,6 @@ function ConnectorTrack({ label }: { label: string }) {
         </div>
       </div>
     </div>
-  )
-}
-
-function MatIcon({ name, size = 20 }: { name: string; size?: number }) {
-  return (
-    <span className="material-symbols-outlined" style={{ fontSize: size, lineHeight: 1 }}>
-      {name}
-    </span>
   )
 }
 
@@ -52,7 +44,7 @@ export default function HowItWorksSection() {
                   className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-[var(--color-diagram-discord)]"
                   style={{ background: 'var(--color-bg-raised)' }}
                 >
-                  <DiscordIcon className="w-5 h-5" />
+                  <Icon name="brand_discord" />
                 </div>
                 <div>
                   <div className="t-eyebrow mb-0.5" style={{ color: 'var(--color-diagram-discord)' }}>Discord</div>
@@ -82,7 +74,7 @@ export default function HowItWorksSection() {
                     className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
                     style={{ background: 'var(--color-bg-raised)', color: 'var(--color-primary)' }}
                   >
-                    <MatIcon name="menu_book" size={22} />
+                    <Icon name="ic_club" size={22} />
                   </div>
                   <div>
                     <div className="t-eyebrow mb-0.5" style={{ color: 'var(--color-primary)' }}>Club</div>
@@ -107,7 +99,7 @@ export default function HowItWorksSection() {
               ].map(({ handle, role }) => (
                 <div key={handle} className="rounded-xl p-2.5 flex items-center gap-2.5" style={{ background: 'var(--color-bg-elevated)' }}>
                   <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-bg-raised)', color: 'var(--color-text-secondary)' }}>
-                    <MatIcon name="person" size={16} />
+                    <Icon name="ic_profile" size={16} />
                   </div>
                   <div>
                     <div className="t-fine-print" style={{ color: 'var(--color-text-primary)' }}>{handle}</div>
@@ -130,7 +122,7 @@ export default function HowItWorksSection() {
                 style={{ background: 'rgba(0,103,129,0.22)' }}
               >
                 <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-tertiary" style={{ background: 'var(--color-bg-raised)' }}>
-                  <MatIcon name="calendar_month" />
+                  <Icon name="ic_session" />
                 </div>
                 <div>
                   <div className="t-eyebrow mb-0.5 text-tertiary">Session</div>
@@ -147,7 +139,7 @@ export default function HowItWorksSection() {
                   Active
                 </div>
                 <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-tertiary" style={{ background: 'var(--color-bg-raised)' }}>
-                  <MatIcon name="calendar_month" />
+                  <Icon name="ic_session" />
                 </div>
                 <div>
                   <div className="t-eyebrow mb-0.5 text-tertiary">Session</div>
@@ -162,7 +154,7 @@ export default function HowItWorksSection() {
                 style={{ background: 'rgba(0,103,129,0.22)' }}
               >
                 <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 text-tertiary" style={{ background: 'var(--color-bg-raised)' }}>
-                  <MatIcon name="calendar_month" />
+                  <Icon name="ic_session" />
                 </div>
                 <div>
                   <div className="t-eyebrow mb-0.5 text-tertiary">Session</div>
@@ -181,7 +173,7 @@ export default function HowItWorksSection() {
               </div>
               <div className="rounded-xl p-2.5 flex items-center gap-2.5" style={{ background: 'rgba(201,144,10,0.18)' }}>
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-bg-raised)', color: 'var(--color-diagram-book)' }}>
-                  <MatIcon name="auto_stories" size={16} />
+                  <Icon name="ic_book" size={16} />
                 </div>
                 <div>
                   <div className="t-fine-print" style={{ color: 'var(--color-text-primary)' }}>Animal Farm</div>
@@ -207,7 +199,7 @@ export default function HowItWorksSection() {
                   style={{ background: 'rgba(72,164,128,0.18)' }}
                 >
                   <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--color-bg-raised)', color: 'var(--color-diagram-discussion)' }}>
-                    <MatIcon name="forum" />
+                    <Icon name="ic_discussion" />
                   </div>
                   <div>
                     <div className="t-eyebrow mb-0.5" style={{ color: 'var(--color-diagram-discussion)' }}>Discussion</div>
@@ -228,7 +220,7 @@ export default function HowItWorksSection() {
               </div>
               <div className="rounded-xl p-2.5 flex items-center gap-2.5" style={{ background: 'rgba(88,101,242,0.18)' }}>
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 text-[var(--color-diagram-discord)]" style={{ background: 'var(--color-bg-raised)' }}>
-                  <DiscordIcon className="w-3.5 h-3" />
+                  <Icon name="brand_discord" size={14} />
                 </div>
                 <div>
                   <div className="t-fine-print" style={{ color: 'var(--color-text-primary)' }}>Server Event</div>

@@ -16,6 +16,14 @@ describe('EmptyState', () => {
     expect(img).toHaveAttribute('alt', '')
   })
 
+  it('draws the illustration at the inline size for a state inside a section', () => {
+    const { container } = render(<EmptyState heading="h" illustration="empty-board" inline />)
+    const img = container.querySelector('img')
+    expect(img).toHaveAttribute('src', '/illustrations/empty-board.png')
+    expect(img).toHaveAttribute('width', '192')
+    expect(img?.className).toContain('w-[192px]')
+  })
+
   it('renders text only without an illustration', () => {
     const { container } = render(<EmptyState heading="No matches." body="b" />)
     expect(container.querySelector('img')).toBeNull()

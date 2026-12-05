@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom'
 import { VERSION } from '../version'
-import { GitHubIcon, InstagramIcon, XIcon, TikTokIcon } from './icons/SocialIcons'
+import Icon, { type BrandName } from './ui/Icon'
 
 const eyebrowLink =
   't-eyebrow text-[var(--color-text-secondary)] no-underline hover:text-[var(--color-text-primary)] transition-colors'
 
-const socialLinks = [
-  { name: 'GitHub', href: 'https://github.com/kluvs-app', Icon: GitHubIcon },
-  { name: 'Instagram', href: 'https://www.instagram.com/kluvs.app', Icon: InstagramIcon },
-  { name: 'X', href: 'https://x.com/KluvsApp', Icon: XIcon },
-  { name: 'TikTok', href: 'https://www.tiktok.com/@kluvs.app', Icon: TikTokIcon },
+const socialLinks: Array<{ name: string; href: string; brand: BrandName }> = [
+  { name: 'GitHub', href: 'https://github.com/kluvs-app', brand: 'brand_github' },
+  { name: 'Instagram', href: 'https://www.instagram.com/kluvs.app', brand: 'brand_instagram' },
+  { name: 'X', href: 'https://x.com/KluvsApp', brand: 'brand_x' },
+  { name: 'TikTok', href: 'https://www.tiktok.com/@kluvs.app', brand: 'brand_tiktok' },
 ]
 
 function Dot() {
@@ -37,7 +37,7 @@ export default function Footer({ showVersion = false }: Props) {
         </div>
         <div className="flex flex-col items-center gap-4 sm:items-end">
           <ul aria-label="Social media" className="flex items-center gap-5 list-none p-0 m-0">
-            {socialLinks.map(({ name, href, Icon }) => (
+            {socialLinks.map(({ name, href, brand }) => (
               <li key={name}>
                 <a
                   href={href}
@@ -46,7 +46,7 @@ export default function Footer({ showVersion = false }: Props) {
                   aria-label={`Kluvs on ${name}`}
                   className="text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors inline-flex"
                 >
-                  <Icon />
+                  <Icon name={brand} size={16} />
                 </a>
               </li>
             ))}
