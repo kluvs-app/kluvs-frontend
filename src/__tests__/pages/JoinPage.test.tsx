@@ -169,6 +169,14 @@ describe('JoinPage', () => {
       expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
     })
 
+    it('leaves without joining through "Not now"', async () => {
+      const user = userEvent.setup()
+      renderJoinPage()
+      await user.click(await screen.findByRole('button', { name: 'Not now' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/')
+      expect(mockSupabase.auth.signInWithOAuth).not.toHaveBeenCalled()
+    })
+
     it.each(['discord', 'google'] as const)('signs in with %s and comes back to the invite', async provider => {
       const user = userEvent.setup()
       renderJoinPage('test-token-abc')
@@ -248,6 +256,14 @@ describe('JoinPage', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Club is full')
       expect(screen.getByRole('button', { name: 'Join' })).toBeInTheDocument()
     })
+
+    it('leaves without joining through "Not now"', async () => {
+      const user = userEvent.setup()
+      renderJoinPage()
+      await user.click(await screen.findByRole('button', { name: 'Not now' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/')
+      expect(mockSupabase.functions.invoke).not.toHaveBeenCalled()
+    })
   })
 
   describe('Invite does not work', () => {
@@ -257,7 +273,15 @@ describe('JoinPage', () => {
       expect(await screen.findByText("This invite doesn't open.")).toBeInTheDocument()
       expect(screen.getByText('It may have expired or been used up. Ask the club for a fresh link.')).toBeInTheDocument()
       expect(document.querySelector('img[src="/illustrations/invite-invalid.png"]')).toBeInTheDocument()
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('button')).toHaveLength(1)
+    })
+
+    it('goes to Kluvs from the invalid invite state', async () => {
+      const user = userEvent.setup()
+      mockFetch.mockResolvedValue({ ok: false, status: 404, json: async () => ({ success: false, error: 'x' }) })
+      renderJoinPage()
+      await user.click(await screen.findByRole('button', { name: 'Go to Kluvs' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/')
     })
 
     it('shows the invalid invite state when the preview is not valid', async () => {
@@ -281,11 +305,17 @@ describe('JoinPage', () => {
   })
 
   describe('Layout', () => {
-    it('renders the header without the Open Kluvs button', async () => {
+    it('renders the header without the Open Kluvs button when signed out', async () => {
       renderJoinPage()
       await screen.findByText('Book Lovers Club')
       expect(document.querySelectorAll('img[alt="Kluvs"]').length).toBeGreaterThan(0)
       expect(screen.queryByRole('link', { name: /Open Kluvs/i })).not.toBeInTheDocument()
+    })
+
+    it('shows the Open Kluvs button in the header when signed in', async () => {
+      mockSupabase.auth.getSession.mockResolvedValue(SESSION)
+      renderJoinPage()
+      expect(await screen.findByRole('link', { name: /Open Kluvs/i })).toBeInTheDocument()
     })
   })
 })

@@ -143,6 +143,14 @@ export default function JoinPage() {
     })
   }
 
+  // The way out without joining: browser back may leave Kluvs (opened from a chat) or walk
+  // back through the sign-in provider. `/` is Login signed out and Me signed in.
+  const notNow = (
+    <Button variant="text" className="mt-2 self-center" onClick={() => navigate('/')}>
+      Not now
+    </Button>
+  )
+
   const renderInvitation = (preview: ClubPreview) => {
     const memberLabel = preview.member_count === 1 ? '1 member' : `${preview.member_count} members`
     const since = preview.founded_date ? ` · since ${parseLocalDate(preview.founded_date).getFullYear()}` : ''
@@ -197,6 +205,7 @@ export default function JoinPage() {
               {joining && <KluvsSpinner size={14} color="var(--color-on-primary)" />}
               {joining ? 'Joining…' : 'Join'}
             </Button>
+            {notNow}
           </div>
         ) : (
           <>
@@ -225,6 +234,7 @@ export default function JoinPage() {
               </Button>
             </div>
             <p className="t-fine-print mt-4">Sign in and you'll join {preview.name} right away.</p>
+            {notNow}
           </>
         )}
       </div>
@@ -233,7 +243,7 @@ export default function JoinPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] flex flex-col">
-      <Header showOpenAppButton={false} />
+      <Header showOpenAppButton={signedIn} />
 
       {/* Join failures keep the page and say why (same toast as ClubLayout's action errors) */}
       {joinError && (
@@ -260,6 +270,7 @@ export default function JoinPage() {
             heading="This invite doesn't open."
             body="It may have expired or been used up. Ask the club for a fresh link."
             illustration="invite-invalid"
+            action={<Button variant="secondary" onClick={() => navigate('/')}>Go to Kluvs</Button>}
             className="px-6"
           />
         ) : status === 'unreachable' ? (
