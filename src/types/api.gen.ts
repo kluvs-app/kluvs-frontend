@@ -170,7 +170,7 @@ export interface paths {
         };
         /**
          * Preview an invite link
-         * @description Validates an invite token and returns basic club info. No authentication required. Does not join the club or increment use_count.
+         * @description Validates an invite token and returns a public summary of the club: its size, members as initials only, the current book and the next discussion. No authentication required, so the response never includes member names, IDs or avatars. Does not join the club or increment use_count.
          */
         get: operations["previewInvite"];
         put?: never;
@@ -1425,10 +1425,41 @@ export interface components {
         DiscussionReadyRequest: {
             discussion_id: string;
         };
-        /** @description Lightweight club reference returned by the invite preview endpoint. */
+        /** @description Public summary of a club, returned by the invite preview endpoint. Anyone holding the invite link can read it, so members appear only as initials: never names, IDs or avatars. */
         ClubPreview: {
             id: string;
             name: string;
+            /** @description Total number of members in the club. Can exceed the length of members_preview. */
+            member_count: number;
+            /** @description Up to 50 of the club's members, as initials only, in an order that is stable for the club (join order). */
+            members_preview: components["schemas"]["ClubPreviewMember"][];
+            /** @description The book of the club's active session, or null if the club has no active session. */
+            current_book: components["schemas"]["ClubPreviewBook"] | null;
+            /**
+             * Format: date-time
+             * @description The earliest discussion of the active session that is still in the future, or null if there is none.
+             */
+            next_discussion_at: string | null;
+            /**
+             * Format: date
+             * @description The club's founding date, falling back to the date the club was created; null if neither is known.
+             */
+            founded_date: string | null;
+        };
+        /** @description A member as shown in a public invite preview: initials only. */
+        ClubPreviewMember: {
+            /**
+             * @description One or two uppercase letters derived from the member's display name.
+             * @example MR
+             */
+            initials: string;
+        };
+        /** @description The book a club is currently reading, as shown in a public invite preview. */
+        ClubPreviewBook: {
+            title: string;
+            author: string;
+            /** @description Cover image URL, or null if the book has no cover. */
+            image_url: string | null;
         };
         JoinPreviewResponse: {
             /** @example true */
