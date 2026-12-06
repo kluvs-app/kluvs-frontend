@@ -17,7 +17,7 @@ import type { ClubPreview, JoinPreviewResponse, JoinResponse } from '../types'
 
 type Status = 'loading' | 'ready' | 'invalid' | 'unreachable'
 
-// Set just before the OAuth redirect so the page joins on its own when the visitor comes back
+// Set just before going to Login so the page joins on its own when the visitor comes back
 // signed in. A visitor who was already signed in gets the Join button instead.
 const JOIN_AFTER_SIGN_IN_KEY = 'kluvs:joinAfterSignIn'
 
@@ -54,7 +54,6 @@ export default function JoinPage() {
   const [status, setStatus] = useState<Status>('loading')
   const [signedIn, setSignedIn] = useState(false)
   const [joining, setJoining] = useState(false)
-  const [signingIn, setSigningIn] = useState<'discord' | 'google' | null>(null)
   const [joinError, setJoinError] = useState<string | null>(null)
 
   const join = useCallback(async (preview: ClubPreview) => {
@@ -133,14 +132,11 @@ export default function JoinPage() {
     load()
   }, [load])
 
-  const handleSignIn = async (provider: 'discord' | 'google') => {
+  // Login offers every way in (providers, email, sign-up) and comes back here through `next`
+  const signInToJoin = () => {
     if (!token) return
-    setSigningIn(provider)
     sessionStorage.setItem(JOIN_AFTER_SIGN_IN_KEY, token)
-    await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: `${window.location.origin}/join/${token}` },
-    })
+    navigate(`/login?next=${encodeURIComponent(`/join/${token}`)}`)
   }
 
   // The way out without joining: browser back may leave Kluvs (opened from a chat) or walk
@@ -209,28 +205,9 @@ export default function JoinPage() {
           </div>
         ) : (
           <>
-            <div className="mt-6 flex flex-col gap-3">
-              <Button
-                variant="social"
-                onClick={() => handleSignIn('discord')}
-                disabled={signingIn !== null}
-                className="bg-discord hover:bg-discord-hover disabled:opacity-60 text-white"
-              >
-                {signingIn === 'discord'
-                  ? <KluvsSpinner size={16} color="currentColor" />
-                  : <Icon name="brand_discord" />}
-                Continue with Discord
-              </Button>
-              <Button
-                variant="social"
-                onClick={() => handleSignIn('google')}
-                disabled={signingIn !== null}
-                className="bg-google-bg hover:bg-google-bg-hover border border-google-stroke disabled:opacity-60 text-google-text"
-              >
-                {signingIn === 'google'
-                  ? <KluvsSpinner size={16} color="currentColor" />
-                  : <Icon name="brand_google" />}
-                Continue with Google
+            <div className="mt-6 flex flex-col">
+              <Button variant="primary" onClick={signInToJoin}>
+                Sign in to join
               </Button>
             </div>
             <p className="t-fine-print mt-4">Sign in and you'll join {preview.name} right away.</p>

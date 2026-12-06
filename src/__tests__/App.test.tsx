@@ -45,6 +45,7 @@ function renderInRouter(element: React.ReactNode, initialPath = '/target') {
           <Route path="/target" element={element} />
           <Route path="/me" element={<div>Me Page</div>} />
           <Route path="/login" element={<div>Login Page Route</div>} />
+          <Route path="/join/:token" element={<div>Join Page</div>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>
@@ -70,6 +71,18 @@ describe('PublicAuthRoute', () => {
     mockUseAuth.mockReturnValue({ user: null, loading: false, isPasswordRecovery: false } as never)
     renderInRouter(<PublicAuthRoute />)
     expect(screen.getByText('Login Page')).toBeInTheDocument()
+  })
+
+  it('goes back to `next` once signed in (an invite\'s "Sign in to join")', () => {
+    mockUseAuth.mockReturnValue({ user: { id: '1' }, loading: false, isPasswordRecovery: false } as never)
+    renderInRouter(<PublicAuthRoute />, '/target?next=%2Fjoin%2Fabc')
+    expect(screen.getByText('Join Page')).toBeInTheDocument()
+  })
+
+  it('ignores a `next` that leaves the site', () => {
+    mockUseAuth.mockReturnValue({ user: { id: '1' }, loading: false, isPasswordRecovery: false } as never)
+    renderInRouter(<PublicAuthRoute />, '/target?next=%2F%2Fevil.com')
+    expect(screen.getByText('Me Page')).toBeInTheDocument()
   })
 })
 

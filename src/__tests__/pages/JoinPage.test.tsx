@@ -11,7 +11,6 @@ vi.mock('../../supabase', () => {
     functions: { invoke: vi.fn() },
     auth: {
       getSession: vi.fn(),
-      signInWithOAuth: vi.fn(),
     },
   }
   return {
@@ -93,7 +92,6 @@ describe('JoinPage', () => {
     mockPreview(makePreview())
     mockRefreshMemberData.mockResolvedValue(undefined)
     mockSupabase.auth.getSession.mockResolvedValue({ data: { session: null } })
-    mockSupabase.auth.signInWithOAuth.mockResolvedValue({ data: {}, error: null })
     mockSupabase.functions.invoke.mockResolvedValue({ data: { success: true, club_id: 'club-1' }, error: null })
   })
 
@@ -161,10 +159,9 @@ describe('JoinPage', () => {
   })
 
   describe('Signed out', () => {
-    it('shows the social sign-in buttons and the fine print', async () => {
+    it('shows "Sign in to join" and the fine print', async () => {
       renderJoinPage()
-      expect(await screen.findByRole('button', { name: /Continue with Discord/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Sign in to join' })).toBeInTheDocument()
       expect(screen.getByText("Sign in and you'll join Book Lovers Club right away.")).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Join' })).not.toBeInTheDocument()
     })
@@ -174,23 +171,20 @@ describe('JoinPage', () => {
       renderJoinPage()
       await user.click(await screen.findByRole('button', { name: 'Not now' }))
       expect(mockNavigate).toHaveBeenCalledWith('/')
-      expect(mockSupabase.auth.signInWithOAuth).not.toHaveBeenCalled()
+      expect(sessionStorage.length).toBe(0)
     })
 
-    it.each(['discord', 'google'] as const)('signs in with %s and comes back to the invite', async provider => {
+    it('goes to Login, which comes back to the invite', async () => {
       const user = userEvent.setup()
       renderJoinPage('test-token-abc')
-      await user.click(await screen.findByRole('button', { name: new RegExp(`Continue with ${provider}`, 'i') }))
-      expect(mockSupabase.auth.signInWithOAuth).toHaveBeenCalledWith({
-        provider,
-        options: expect.objectContaining({ redirectTo: expect.stringContaining('/join/test-token-abc') }),
-      })
+      await user.click(await screen.findByRole('button', { name: 'Sign in to join' }))
+      expect(mockNavigate).toHaveBeenCalledWith('/login?next=%2Fjoin%2Ftest-token-abc')
     })
 
     it('joins on its own when the visitor comes back from signing in', async () => {
       const user = userEvent.setup()
       const { unmount } = renderJoinPage('test-token-abc')
-      await user.click(await screen.findByRole('button', { name: /Continue with Discord/i }))
+      await user.click(await screen.findByRole('button', { name: 'Sign in to join' }))
       unmount()
 
       mockSupabase.auth.getSession.mockResolvedValue(SESSION)
@@ -210,11 +204,11 @@ describe('JoinPage', () => {
       mockSupabase.auth.getSession.mockResolvedValue(SESSION)
     })
 
-    it('shows a focused Join instead of the social buttons, and does not join on its own', async () => {
+    it('shows a focused Join instead of "Sign in to join", and does not join on its own', async () => {
       renderJoinPage()
       const join = await screen.findByRole('button', { name: 'Join' })
       expect(join).toHaveFocus()
-      expect(screen.queryByRole('button', { name: /Continue with Discord/i })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Sign in to join' })).not.toBeInTheDocument()
       expect(screen.queryByText(/Sign in and you'll join/)).not.toBeInTheDocument()
       expect(mockSupabase.functions.invoke).not.toHaveBeenCalled()
     })

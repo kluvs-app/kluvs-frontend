@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { supabase, invokeFunction } from '../supabase'
 import type { User } from '@supabase/supabase-js'
 import type { Member, UserRole } from '../types'
+import { authRedirectUrl } from '../utils/nextPath'
 
 interface AuthContextType {
   user: User | null
@@ -10,11 +11,12 @@ interface AuthContextType {
   loading: boolean
   isPasswordRecovery: boolean
   getRoleForClub: (clubId: string) => UserRole | null
-  signInWithDiscord: () => Promise<void>
-  signInWithGoogle: () => Promise<void>
-  signInWithApple: () => Promise<void>
+  // `next`: the page to come back to after the provider (or the confirmation email); see utils/nextPath
+  signInWithDiscord: (next?: string | null) => Promise<void>
+  signInWithGoogle: (next?: string | null) => Promise<void>
+  signInWithApple: (next?: string | null) => Promise<void>
   signInWithEmail: (email: string, password: string) => Promise<void>
-  signUpWithEmail: (email: string, password: string) => Promise<{ needsConfirmation: boolean }>
+  signUpWithEmail: (email: string, password: string, next?: string | null) => Promise<{ needsConfirmation: boolean }>
   resetPasswordForEmail: (email: string) => Promise<void>
   updatePassword: (newPassword: string) => Promise<void>
   signOut: () => Promise<void>
@@ -147,12 +149,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Sign in with Discord
-  const signInWithDiscord = async () => {
+  const signInWithDiscord = async (next?: string | null) => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'discord',
         options: {
-          redirectTo: import.meta.env.VITE_OAUTH_REDIRECT_URL
+          redirectTo: authRedirectUrl(next)
         }
       })
       if (error) throw error
@@ -163,12 +165,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // Sign in with Google
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (next?: string | null) => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: import.meta.env.VITE_OAUTH_REDIRECT_URL
+          redirectTo: authRedirectUrl(next)
         }
       })
       if (error) throw error
@@ -179,12 +181,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // Sign in with Apple
-  const signInWithApple = async () => {
+  const signInWithApple = async (next?: string | null) => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'apple',
         options: {
-          redirectTo: import.meta.env.VITE_OAUTH_REDIRECT_URL
+          redirectTo: authRedirectUrl(next)
         }
       })
       if (error) throw error
@@ -206,9 +208,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   // Sign up with email and password
-  const signUpWithEmail = async (email: string, password: string) => {
+  const signUpWithEmail = async (email: string, password: string, next?: string | null) => {
     try {
-      const { data, error } = await supabase.auth.signUp({ email, password })
+      const { data, error } = await supabase.auth.signUp(
+        next ? { email, password, options: { emailRedirectTo: authRedirectUrl(next) } } : { email, password }
+      )
       if (error) throw error
       return { needsConfirmation: data.session === null }
     } catch (error) {
