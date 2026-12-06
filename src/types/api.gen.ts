@@ -558,6 +558,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/device-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register the caller's device for push notifications
+         * @description Registers an FCM device token for the calling user. Upserts keyed on `token`: registering a token that already exists bumps its last_seen_at, and a token that belonged to another user is re-assigned to the caller (e.g. after a sign-out and sign-in on the same device). Idempotent; clients can call it on every app start.
+         */
+        post: operations["registerDeviceToken"];
+        /**
+         * Unregister one of the caller's devices
+         * @description Removes the given device token if it belongs to the calling user, so that device stops receiving push notifications (e.g. on sign-out). A no-op (still 204) if the token does not exist or belongs to another user. Only the caller's own tokens are deleted.
+         */
+        delete: operations["deleteDeviceToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the caller's push notification preferences
+         * @description Returns which kinds of push notification the calling user receives. A user who has never saved preferences gets every kind turned on (all four fields true).
+         */
+        get: operations["getNotificationPreferences"];
+        /**
+         * Update the caller's push notification preferences
+         * @description Updates any subset of the calling user's notification preferences; fields left out keep their current value (true if the user has never saved preferences). Returns the full preferences after the update.
+         */
+        put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -650,6 +698,8 @@ export interface components {
              * @description When the session was finished. Null while the session is active.
              */
             ended_at: string | null;
+            /** @description Member ID who created the session. Server-set from the caller on insert; null when the creator is unknown (e.g. bot-created or created before this field existed). */
+            created_by?: number | null;
             discussions: components["schemas"]["Discussion"][];
             /** @description Participation roster, as embedded within a club response's active_session. */
             members?: components["schemas"]["SessionParticipantSummary"][];
@@ -741,6 +791,8 @@ export interface components {
             scheduled_at: string;
             /** @description Discussion location or platform */
             location: string | null;
+            /** @description Member ID who created the discussion. Server-set from the caller on insert; null when the creator is unknown (e.g. bot-created or created before this field existed). */
+            created_by?: number | null;
         };
         /** @description A discussion with the caller's view of it, as returned by GET /discussion. */
         DiscussionDetail: components["schemas"]["Discussion"] & components["schemas"]["DiscussionDetailExtras"];
@@ -1618,6 +1670,30 @@ export interface components {
              * @example 1.2.0
              */
             min_supported_version: string | null;
+        };
+        DeviceTokenRequest: {
+            /** @description FCM registration token for the device */
+            token: string;
+            /** @enum {string} */
+            platform: "android" | "ios";
+        };
+        DeviceTokenResponse: {
+            /** @example true */
+            success: boolean;
+        };
+        /** @description Which kinds of push notification the caller receives. Every field is true for a user who has never saved preferences. */
+        NotificationPreferences: {
+            discussion_reminders: boolean;
+            new_discussion: boolean;
+            session_started: boolean;
+            member_joined: boolean;
+        };
+        /** @description Send at least one of the fields. Fields left out keep their current value. */
+        NotificationPreferencesUpdate: {
+            discussion_reminders?: boolean;
+            new_discussion?: boolean;
+            session_started?: boolean;
+            member_joined?: boolean;
         };
     };
     responses: never;
@@ -3911,6 +3987,172 @@ export interface operations {
             };
             /** @description Database error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    registerDeviceToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Token registered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceTokenResponse"];
+                };
+            };
+            /** @description Validation failure */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteDeviceToken: {
+        parameters: {
+            query: {
+                /** @description The FCM device token to remove. */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token removed (or none of the caller's matched) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing token */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's notification preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The caller's notification preferences after the update */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferences"];
+                };
+            };
+            /** @description Validation failure */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bot callers not permitted */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
