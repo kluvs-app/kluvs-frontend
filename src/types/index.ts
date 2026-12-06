@@ -50,6 +50,10 @@ export type AuthorBook = Schemas['AuthorBook']
 /** An entry on a discussion's Board: a written post or a Ready entry (spec: `BoardPost`). */
 export type BoardPost = Schemas['BoardPost']
 export type BoardPostKind = BoardPost['kind']
+/** Public summary of a club from an invite link (GET /join?token=); members appear only as initials. */
+export type ClubPreview = Schemas['ClubPreview']
+export type ClubPreviewMember = Schemas['ClubPreviewMember']
+export type ClubPreviewBook = Schemas['ClubPreviewBook']
 
 // ── Response envelopes ──────────────────────────────────────────────────────
 

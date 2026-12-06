@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, act } from '@testing-library/react'
 import AvatarStack from '../../../components/ui/AvatarStack'
 
 vi.mock('../../../supabase', () => ({
@@ -112,6 +112,68 @@ describe('AvatarStack', () => {
       // jsdom doesn't resolve CSS custom properties via element.style,
       // so check the raw rendered HTML for the custom property value.
       expect(container.innerHTML).toContain('var(--color-bg-raised)')
+    })
+  })
+
+  describe('fill mode', () => {
+    let resize: (width: number) => void
+
+    beforeEach(() => {
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb: ResizeObserverCallback) {
+          resize = (width: number) =>
+            act(() => cb([{ contentRect: { width } } as ResizeObserverEntry], this as unknown as ResizeObserver))
+        }
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    const initials = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ name: `M${String.fromCharCode(65 + (i % 26))}` }))
+
+    it('shows every avatar and no chip when everyone fits', () => {
+      render(<AvatarStack fill members={initials(6)} total={6} />)
+      resize(440) // floor((440 - 40) / 32) + 1 = 13 slots
+      expect(screen.getAllByTitle(/^M[A-Z]$/)).toHaveLength(6)
+      expect(screen.queryByText(/^\+/)).not.toBeInTheDocument()
+    })
+
+    it('shows slots - 1 avatars and +N when they do not fit', () => {
+      render(<AvatarStack fill members={initials(20)} total={20} />)
+      resize(440) // 13 slots -> 12 avatars + chip
+      expect(screen.getAllByTitle(/^M[A-Z]$/)).toHaveLength(12)
+      expect(screen.getByText('+8')).toBeInTheDocument()
+    })
+
+    it('takes N from the total, not the length of the list', () => {
+      render(<AvatarStack fill members={initials(50)} total={120} />)
+      resize(350) // floor(310 / 32) + 1 = 10 slots -> 9 avatars + chip
+      expect(screen.getAllByTitle(/^M[A-Z]$/)).toHaveLength(9)
+      expect(screen.getByText('+111')).toBeInTheDocument()
+    })
+
+    it('recomputes the slots when the width changes', () => {
+      render(<AvatarStack fill members={initials(20)} total={20} />)
+      resize(440)
+      expect(screen.getByText('+8')).toBeInTheDocument()
+      resize(200) // floor(160 / 32) + 1 = 6 slots -> 5 avatars + chip
+      expect(screen.getAllByTitle(/^M[A-Z]$/)).toHaveLength(5)
+      expect(screen.getByText('+15')).toBeInTheDocument()
+    })
+
+    it('colours avatars by position', () => {
+      render(<AvatarStack fill members={initials(13)} total={13} />)
+      resize(440)
+      const avatars = screen.getAllByTitle(/^M[A-Z]$/)
+      expect(avatars[0].getAttribute('style')).toContain('--kluvs-avatar-hue-0')
+      expect(avatars[5].getAttribute('style')).toContain('--kluvs-avatar-hue-5')
+      expect(avatars[12].getAttribute('style')).toContain('--kluvs-avatar-hue-0')
     })
   })
 })
