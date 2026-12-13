@@ -540,3 +540,47 @@ describe('LoginPage — loading state', () => {
     expect(screen.queryByPlaceholderText(/email address/i)).not.toBeInTheDocument()
   })
 })
+
+// ─── Coming back to a page (`/login?next=…`) ──────────────────────────────
+
+describe('LoginPage — next', () => {
+  function renderWithNext(next: string) {
+    return render(
+      <MemoryRouter initialEntries={[`/login?next=${encodeURIComponent(next)}`]}><LoginPage /></MemoryRouter>
+    )
+  }
+
+  it('sends OAuth back to `next`', async () => {
+    const user = userEvent.setup()
+    renderWithNext('/join/abc')
+    await user.click(await screen.findByRole('button', { name: /continue with google/i }))
+    expect(mockSupabase.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: new URL('/join/abc', import.meta.env.VITE_OAUTH_REDIRECT_URL).toString() },
+    })
+  })
+
+  it('sends the sign-up confirmation email back to `next`', async () => {
+    const user = userEvent.setup()
+    renderWithNext('/join/abc')
+    await user.click(await screen.findByRole('button', { name: /^sign up$/i }))
+    await user.type(screen.getByPlaceholderText(/email address/i), 'new@example.com')
+    await user.type(screen.getByPlaceholderText(/password/i), 'newpassword')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    expect(mockSupabase.auth.signUp).toHaveBeenCalledWith({
+      email: 'new@example.com',
+      password: 'newpassword',
+      options: { emailRedirectTo: new URL('/join/abc', import.meta.env.VITE_OAUTH_REDIRECT_URL).toString() },
+    })
+  })
+
+  it('ignores a `next` that leaves the site', async () => {
+    const user = userEvent.setup()
+    renderWithNext('//evil.com')
+    await user.click(await screen.findByRole('button', { name: /continue with google/i }))
+    expect(mockSupabase.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: import.meta.env.VITE_OAUTH_REDIRECT_URL },
+    })
+  })
+})

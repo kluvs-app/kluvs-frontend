@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import KluvsSpinner from './components/KluvsSpinner'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { APP_DOMAIN_STORAGE_KEY } from './utils/domainNav'
+import { readNextPath } from './utils/nextPath'
 import ClubsPage from './pages/ClubsPage'
 import ClubLayout from './pages/ClubLayout'
 import ClubDetailPage from './pages/ClubDetailPage'
@@ -24,6 +25,7 @@ import AppShell from './components/layout/AppShell'
 
 export function PublicAuthRoute() {
   const { user, loading } = useAuth()
+  const [searchParams] = useSearchParams()
 
   if (loading) {
     return (
@@ -38,7 +40,8 @@ export function PublicAuthRoute() {
   }
 
   if (user) {
-    return <Navigate to="/me" replace />
+    // Signed in from `/login?next=…` (an invite's "Sign in to join"): go back there
+    return <Navigate to={readNextPath(searchParams) ?? '/me'} replace />
   }
 
   return <LoginPage />

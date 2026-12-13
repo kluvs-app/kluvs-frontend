@@ -22,6 +22,7 @@ interface EmptyStateProps {
     | 'empty-shelf'
     | 'empty-tracking'
     | 'error'
+    | 'invite-invalid'
     | 'no-session'
   action?: ReactNode
   compact?: boolean

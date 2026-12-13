@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { readNextPath } from '../utils/nextPath'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
 
@@ -40,13 +42,16 @@ export default function LoginPage() {
   const [emailError, setEmailError] = useState<string | null>(null)
   const [confirmationSent, setConfirmationSent] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  // `/login?next=…` (from an invite): signing in comes back there instead of Me
+  const [searchParams] = useSearchParams()
+  const next = readNextPath(searchParams)
 
   const isBusy = signingIn !== null
 
   const handleDiscordSignIn = async () => {
     try {
       setSigningIn('discord')
-      await signInWithDiscord()
+      await signInWithDiscord(next)
     } catch (error) {
       console.error('Discord sign in failed:', error)
       setSigningIn(null)
@@ -56,7 +61,7 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     try {
       setSigningIn('google')
-      await signInWithGoogle()
+      await signInWithGoogle(next)
     } catch (error) {
       console.error('Google sign in failed:', error)
       setSigningIn(null)
@@ -66,7 +71,7 @@ export default function LoginPage() {
   const handleAppleSignIn = async () => {
     try {
       setSigningIn('apple')
-      await signInWithApple()
+      await signInWithApple(next)
     } catch (error) {
       console.error('Apple sign in failed:', error)
       setSigningIn(null)
@@ -96,7 +101,7 @@ export default function LoginPage() {
       if (emailMode === 'signin') {
         await signInWithEmail(email, password)
       } else {
-        const { needsConfirmation } = await signUpWithEmail(email, password)
+        const { needsConfirmation } = await signUpWithEmail(email, password, next)
         if (needsConfirmation) {
           setConfirmationSent(true)
         }
@@ -192,7 +197,7 @@ export default function LoginPage() {
                 Try a different email
               </Button>
               <span className="w-[3px] h-[3px] rounded-full bg-[var(--color-text-disabled)] flex-shrink-0 inline-block" aria-hidden="true" />
-              <Button type="button" onClick={() => signUpWithEmail(email, password).catch(() => {})} variant="text">
+              <Button type="button" onClick={() => signUpWithEmail(email, password, next).catch(() => {})} variant="text">
                 Resend
               </Button>
             </div>
