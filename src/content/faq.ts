@@ -99,7 +99,7 @@ export const faqCategories: FaqCategory[] = [
           'There are a few ways:\n\n' +
           '- **Invite link.** If the club has invite links turned on, open the link on the web or in the app and join.\n' +
           '- **Discord.** Run `/join` in the club\'s channel.\n' +
-          '- **Added by an admin.** On the web or Discord, a club admin can add you directly.',
+          '- **Added by an admin.** On Discord, a club admin can add you directly.',
       },
       {
         id: 'roles',

@@ -27,7 +27,7 @@ paths:
 - The parent owns the open state (`const [showXModal, setShowXModal] = useState(false)`) and any "editing/to-delete" entity. The modal guards with `if (!entity) return null` when it needs one.
 - Success callbacks are named `on<Entity><PastVerb>`: `onClubDeleted`, `onSessionCreated`, `onMemberSaved`, `onDiscussionSaved`. Call `onClose()` and then the success callback.
 - **Modals don't render their own error state.** They report failures through an `onError: (message: string) => void` prop, and the parent displays the error. Clear it with `onError('')` at the start of a submit.
-  - Known legacy violations still keep local error state (follow-up, don't copy them): AddMemberModal, DeleteAccountModal, DiscordLinkModal, EditProfileModal, EndSessionModal, MemberModal, ReadingLogModal, ReadingProgressModal, ShareClubModal.
+  - Known legacy violations still keep local error state (follow-up, don't copy them): DeleteAccountModal, DiscordLinkModal, EditProfileModal, EndSessionModal, MemberModal, ReadingLogModal, ReadingProgressModal, ShareClubModal.
 - Footer layout:
   - `<Button variant="text">Cancel</Button>` on the left, and `primary` (or `danger` for destructive actions) on the right.
   - Both are disabled while `loading`.
