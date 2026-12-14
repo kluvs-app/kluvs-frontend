@@ -553,14 +553,6 @@ describe('ClubDetailPage', () => {
       })
     })
 
-    it('shows invite button in members section for admin', async () => {
-      renderDetail()
-      await waitFor(() => {
-        const inviteButtons = screen.queryAllByRole('button', { name: /invite/i })
-        expect(inviteButtons.length).toBeGreaterThanOrEqual(0)
-      })
-    })
-
     it('displays member names and roles', async () => {
       renderDetail()
       await waitFor(() => {
@@ -739,21 +731,18 @@ describe('ClubDetailPage', () => {
       }
     })
 
-    it('can click invite member button without errors', async () => {
+    it('opens the share modal from every Invite button', async () => {
       const user = userEvent.setup()
       renderDetail()
 
-      await waitFor(() => {
-        const inviteButtons = screen.queryAllByRole('button', { name: /invite/i })
-        expect(inviteButtons.length).toBeGreaterThan(0)
-      })
+      // Desktop and mobile layouts both render in jsdom
+      await user.click(await screen.findByRole('button', { name: 'Invite' }))
+      expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /close/i }))
 
-      const inviteButton = screen.queryAllByRole('button', { name: /invite/i })[0]
-      if (inviteButton) {
-        await user.click(inviteButton)
-        // Just verify we can click without errors
-        expect(inviteButton).toBeInTheDocument()
-      }
+      await user.click(screen.getAllByRole('button', { name: /^members/i })[0])
+      await user.click(screen.getByRole('button', { name: '+ Invite' }))
+      expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
     })
   })
 
@@ -925,6 +914,17 @@ describe('ClubDetailPage', () => {
         const btns = screen.queryAllByRole('button', { name: /invite members/i })
         expect(btns.length).toBeGreaterThan(0)
       })
+
+      const user = userEvent.setup()
+      // Desktop CTA
+      await user.click(screen.getByRole('button', { name: 'Invite Members' }))
+      expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /close/i }))
+
+      // Mobile CTA, on the members tab
+      await user.click(screen.getAllByRole('button', { name: /^members/i })[0])
+      await user.click(screen.getAllByRole('button', { name: 'Invite Members' })[1])
+      expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
     })
 
     it('does not show invite CTA when club has multiple members', async () => {
