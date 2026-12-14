@@ -13,17 +13,17 @@ export interface paths {
         };
         /**
          * Retrieve Club Details
-         * @description Get a club by ID, or find a club by Discord channel ID + Server ID.
+         * @description Get a club by ID, or find a club by Discord channel ID + Server ID. A user caller must be a member of the club, and `invite_token` is `null` unless they are its owner or an admin. The bot can read any club.
          */
         get: operations["getClub"];
         /**
          * Update Club
-         * @description Update club details like name, channel, or shame list.
+         * @description Update club details like name, channel, or shame list. A user caller who changes `server_id` or `discord_channel` to a new value must have Manage Server permission in that Discord server. Sending the current value, or null to unlink, needs no extra permission. For user callers, a channel requires a server and must belong to it.
          */
         put: operations["updateClub"];
         /**
          * Create a new club
-         * @description Creates a club, owned by the calling user's member (bot callers name the owner via owner_member_id), optionally with an active session (book + discussions), and a shame list.
+         * @description Creates a club, owned by the calling user's member (bot callers name the owner via owner_member_id), optionally with an active session (book + discussions), and a shame list. A user caller who sets `server_id` or `discord_channel` must have Manage Server permission in that Discord server. For user callers, a channel requires a `server_id` and must belong to that server.
          */
         post: operations["createClub"];
         /**
@@ -46,16 +46,18 @@ export interface paths {
         /**
          * Retrieve Member Details
          * @description Get member details by internal integer ID, linked Auth User ID (UUID), or Discord ID. Alternatively, use the `search` parameter to find members by name or handle — useful for invite flows. The `search` and lookup parameters (`id`, `user_id`, `discord_id`) are mutually exclusive; `search` takes priority when present.
+         *     A user caller can look up only their own profile; the bot can look up any. Search is open to every caller, but a user caller may send `exclude_club_id` only for a club they own or admin.
          */
         get: operations["getMember"];
         /**
          * Update Member
-         * @description Update member details. Can update basic fields, add/remove club associations, update per-club roles (including transferring ownership — see `MemberAssignableRole`), add a member to a specific club via the `add_to_club` action, or remove a member from a specific club via the `remove_from_club` action. The `add_to_club` action is mutually exclusive with the other update paths — when present, only the club-add logic runs. It requires the caller to be an admin or owner of the target club. The `remove_from_club` action cannot be combined with any other field. It requires the caller to be an admin or owner of the target club; removing an admin requires the owner, and the club owner can never be removed. Only the target's membership in that one club is deleted.
+         * @description Update member details. Can update basic fields, add/remove club associations, update per-club roles (including transferring ownership — see `MemberAssignableRole`), add a member to a specific club via the `add_to_club` action, or remove a member from a specific club via the `remove_from_club` action. The `add_to_club` action is mutually exclusive with the other update paths — when present, only the club-add logic runs. It is bot only: a person joins a club by their own action, through `POST /join`. The `remove_from_club` action cannot be combined with any other field. It requires the caller to be an admin or owner of the target club; removing an admin requires the owner, and the club owner can never be removed. Only the target's membership in that one club is deleted.
+         *     A user caller can only remove memberships through `clubs` and can only clear `discord_id`. A rejected request changes nothing.
          */
         put: operations["updateMember"];
         /**
          * Create New Member
-         * @description Creates a new member and links them to specific clubs.
+         * @description Creates a new member and links them to specific clubs. A user caller must list at least one club, be an owner or admin of every listed club, and may not send `id` or `discord_id`; `avatar_path` is ignored. The bot has none of these limits.
          */
         post: operations["createMember"];
         /**
@@ -77,7 +79,7 @@ export interface paths {
         };
         /**
          * Retrieve servers
-         * @description Fetches all servers (with their clubs) OR a specific server if 'id' is provided.
+         * @description Fetches all servers (with their clubs) OR a specific server if 'id' is provided. Bot only.
          */
         get: operations["getServers"];
         /**
@@ -109,12 +111,12 @@ export interface paths {
         };
         /**
          * Retrieve the reading log or a single session
-         * @description Two modes, selected by query parameter (exactly one must be provided). With `reading_log=true`, returns all sessions the authenticated member is actively reading (`is_reading=true`), grouped by status (`active` / `finished`), across all their clubs — requires a valid user JWT; bot callers receive 403. With `id`, returns that session's full data (club, book, discussions, members).
+         * @description Two modes, selected by query parameter (exactly one must be provided). With `reading_log=true`, returns all sessions the authenticated member is actively reading (`is_reading=true`), grouped by status (`active` / `finished`), across all their clubs — requires a valid user JWT; bot callers receive 403. With `id`, returns that session's full data (club, book, discussions, members); a user caller must be a member of the session's club.
          */
         get: operations["getSessions"];
         /**
          * Update Session
-         * @description Update session details, including nested book updates.
+         * @description Update session details. A user caller must be an owner or admin of the club; a plain member may only send `session_members` for themselves. Editing the book is bot only, because books are shared by every club.
          */
         put: operations["updateSession"];
         /**
@@ -153,6 +155,8 @@ export interface paths {
          * @description Register a book in the local database (typically after the client selects it from
          *     a Google Books search). If `external_google_id` is provided and already exists,
          *     returns the existing record with `created: false` (idempotent).
+         *     For a new `external_google_id`, the server fetches the book's details from Google Books
+         *     and ignores the other fields in the request.
          */
         post: operations["registerBook"];
         delete?: never;
@@ -636,7 +640,7 @@ export interface components {
             join_policy: "PRIVATE" | "INVITE_LINK";
             /**
              * Format: uuid
-             * @description Active invite token UUID (present when join_policy is INVITE_LINK, null otherwise).
+             * @description Active invite token UUID (present when join_policy is INVITE_LINK, null otherwise). On `GET /club`, also null for a user caller who is not an owner or admin of the club.
              */
             invite_token?: string | null;
             /** @description Array of member IDs on shame list */
@@ -1002,8 +1006,9 @@ export interface components {
             /** @description Optional club ID. Generated (UUID) when omitted. */
             id?: string;
             name: string;
-            /** @description Optional Discord Server ID. */
+            /** @description Optional Discord Server ID. A user caller needs Manage Server permission there to link it. */
             server_id?: string;
+            /** @description Discord text channel ID. For user callers, it must belong to the club's Discord server. */
             discord_channel?: string;
             /** Format: date */
             founded_date?: string;
@@ -1033,9 +1038,11 @@ export interface components {
         ClubUpdateRequest: {
             id: string;
             name?: string;
+            /** @description Discord text channel ID. For user callers, it must belong to the club's Discord server. */
             discord_channel?: string | null;
             /** Format: date */
             founded_date?: string | null;
+            /** @description Optional Discord Server ID. A user caller needs Manage Server permission there to link it. */
             server_id?: string | null;
             /**
              * @description Controls how members can join the club. Setting to INVITE_LINK creates (or reuses) an active club invite token; setting to PRIVATE deactivates all active invites for the club.
@@ -1095,13 +1102,13 @@ export interface components {
             handle?: string | null;
             /** @description Storage path of the member's avatar. Must start with `{id}/` (e.g. `42/avatar.png`). Pass null to clear the avatar. */
             avatar_path?: string | null;
-            /** @description Discord user snowflake ID. Pass null to clear it. */
+            /** @description Discord user snowflake ID. Pass null to clear it. A user caller can only pass null. */
             discord_id?: string | null;
             platform_metadata?: components["schemas"]["JsonObject"];
-            /** @description Full list of Club IDs this member should belong to. Diffed against existing to add/remove. */
+            /** @description Full list of Club IDs this member should belong to. Diffed against existing to add/remove. A user caller can only remove clubs this way. */
             clubs?: string[];
             club_roles?: components["schemas"]["MemberClubRoles"];
-            /** @description Club ID to add the target member (`id`) to. When present, all other update fields are ignored. The calling user's JWT must belong to a member who is an admin or owner of the target club. The target member is added with the `member` role. */
+            /** @description Bot (service role) callers only: a user caller gets 403, and people join through `POST /join`. Club ID to add the target member (`id`) to. When present, all other update fields are ignored. The target member is added with the `member` role. */
             add_to_club?: string;
             /** @description Club ID to remove the target member (`id`) from. Cannot be combined with any other update field. The calling user's JWT must belong to an admin or owner of the club; removing an admin requires the owner, and the club owner cannot be removed. Only the target's membership in this club is deleted. */
             remove_from_club?: string;
@@ -1243,7 +1250,7 @@ export interface components {
             message: string;
             session: components["schemas"]["Session"];
         };
-        /** @description Fields to update on the associated book. */
+        /** @description Fields to update on the associated book. The book is shared by every club, so only the bot may send this. */
         SessionBookPatchInput: {
             title?: string;
             author?: string;
@@ -1258,10 +1265,13 @@ export interface components {
         SessionUpdateRequest: {
             id: string;
             club_id?: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Pass null to clear the due date. Both setting and clearing it require an owner or admin.
+             */
             due_date?: string | null;
             book?: components["schemas"]["SessionBookPatchInput"];
-            /** @description Upsert participation flags for session members. Reading members have their book moved to the "currently_reading" shelf; opted-out members have their session-derived "currently_reading" shelf entry removed. If this is the only field provided (alongside `id`), any club member may make this request; otherwise owner/admin is required. */
+            /** @description Upsert participation flags for session members. Reading members have their book moved to the "currently_reading" shelf; opted-out members have their session-derived "currently_reading" shelf entry removed. Every listed member must belong to the club. A plain member may send it only for themselves, and only with no other field besides `id`; otherwise owner/admin is required. */
             session_members?: components["schemas"]["SessionMemberFlagInput"][];
             /** @description If true, marks the session as finished (active -> finished, idempotent guard returns 400 if already finished), increments books_read for all session_members with is_reading=true, and moves their book to the "read" shelf. When provided as true, this is handled as a standalone action and short-circuits other updates in the same request. */
             finish?: boolean;
@@ -1355,7 +1365,7 @@ export interface components {
             book: components["schemas"]["Book"];
         };
         BookRegistrationRequest: {
-            /** @description Google Books volume ID (recommended for deduplication) */
+            /** @description Google Books volume ID (recommended for deduplication). When present, the server takes the book's details from Google Books. */
             external_google_id?: string;
             title: string;
             author: string;
@@ -1736,7 +1746,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Club not found */
+            /** @description Missing or invalid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Server or club not found, or the caller is not a member of the club */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1766,6 +1783,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClubUpdateResponse"];
                 };
+            };
+            /** @description Missing club ID, nothing to update, invalid `join_policy`, or `discord_channel` is not a text channel of the club's server */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A user caller is not an owner or admin of the club, or is linking a Discord server without Manage Server permission there */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Club not found */
             404: {
@@ -1798,14 +1829,14 @@ export interface operations {
                     "application/json": components["schemas"]["ClubCreateResponse"];
                 };
             };
-            /** @description Club name missing, or owner member id (owner_member_id / legacy members[0].id) is not an integer */
+            /** @description Club name missing, or owner member id (owner_member_id / legacy members[0].id) is not an integer, or `discord_channel` is not a text channel of the server */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description User caller has no member record, or named an owner other than themselves */
+            /** @description User caller has no member record, or named an owner other than themselves, or lacks Manage Server permission in the Discord server */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1882,7 +1913,21 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Member not found */
+            /** @description Missing or invalid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A user caller sent `exclude_club_id` for a club they do not own or admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Member not found, or a user caller looked up someone other than themselves */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1920,14 +1965,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Missing or invalid Authorization header (add_to_club and remove_from_club only) */
+            /** @description Missing or invalid Authorization header (remove_from_club only) */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Caller is not an admin or owner of the target club (add_to_club and remove_from_club), is an admin trying to remove another admin (remove_from_club), or is not the current owner of a club referenced in a club_roles ownership transfer. */
+            /** @description Caller does not own the member record, tried to add a club through `clubs` or to set `discord_id`, is a user caller sending add_to_club, is not an admin or owner of the target club (remove_from_club and club_roles), is an admin trying to remove another admin (remove_from_club), or is not the current owner of a club referenced in a club_roles ownership transfer. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1974,6 +2019,13 @@ export interface operations {
             };
             /** @description Missing name, invalid clubs array, or handle does not match `^[a-z0-9]+(-[a-z0-9]+)*$` (2-30 chars). */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description User caller listed no clubs, is not an owner or admin of every listed club, or sent `id` or `discord_id`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2072,6 +2124,20 @@ export interface operations {
                     "application/json": components["schemas"]["ServerGetSingleResponse"] | components["schemas"]["ServerGetListResponse"];
                 };
             };
+            /** @description Missing or invalid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is a user. Only the Discord bot may read server records. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Server not found */
             404: {
                 headers: {
@@ -2105,6 +2171,13 @@ export interface operations {
             };
             /** @description Missing ID or no fields to update */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is a user. Only the Discord bot may write server records. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2148,6 +2221,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Caller is a user. Only the Discord bot may write server records. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Internal server error */
             500: {
                 headers: {
@@ -2185,6 +2265,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ServerDeleteConflictResponse"];
                 };
+            };
+            /** @description Caller is a user. Only the Discord bot may write server records. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Server not found */
             404: {
@@ -2237,7 +2324,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Session not found, or no member record for the authenticated user */
+            /** @description Session not found or the caller is not a member of its club (`id` mode), or no member record for the authenticated user (reading-log mode) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2268,8 +2355,15 @@ export interface operations {
                     "application/json": components["schemas"]["SessionFinishResponse"] | components["schemas"]["SessionNoChangesResponse"] | components["schemas"]["SessionGeneralUpdateResponse"];
                 };
             };
-            /** @description Session is already finished (when `finish` is true and session.status is not 'active') */
+            /** @description Session is already finished (when `finish` is true and session.status is not 'active'), or `session_members` lists someone who is not in the club */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A user caller lacks the required club role, is a plain member changing someone else's participation, or sent `book`. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2430,14 +2524,14 @@ export interface operations {
                     "application/json": components["schemas"]["BookRegistrationResponse"];
                 };
             };
-            /** @description Missing required fields */
+            /** @description Missing required fields, or Google Books has no volume with `external_google_id` */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Database error */
+            /** @description Database error, or Google Books could not be reached */
             500: {
                 headers: {
                     [name: string]: unknown;
