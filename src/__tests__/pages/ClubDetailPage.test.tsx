@@ -916,7 +916,14 @@ describe('ClubDetailPage', () => {
       })
 
       const user = userEvent.setup()
-      await user.click(screen.getAllByRole('button', { name: /invite members/i })[0])
+      // Desktop CTA
+      await user.click(screen.getByRole('button', { name: 'Invite Members' }))
+      expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /close/i }))
+
+      // Mobile CTA, on the members tab
+      await user.click(screen.getAllByRole('button', { name: /^members/i })[0])
+      await user.click(screen.getAllByRole('button', { name: 'Invite Members' })[1])
       expect(screen.getByRole('dialog', { name: 'Share Club' })).toBeInTheDocument()
     })
 
