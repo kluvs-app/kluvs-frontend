@@ -28,7 +28,7 @@ export interface paths {
         post: operations["createClub"];
         /**
          * Delete Club
-         * @description Permanently remove a club and all its history.
+         * @description Permanently remove a club and all its history. A user caller must be the club owner.
          */
         delete: operations["deleteClub"];
         options?: never;
@@ -52,7 +52,7 @@ export interface paths {
         /**
          * Update Member
          * @description Update member details. Can update basic fields, add/remove club associations, update per-club roles (including transferring ownership — see `MemberAssignableRole`), add a member to a specific club via the `add_to_club` action, or remove a member from a specific club via the `remove_from_club` action. The `add_to_club` action is mutually exclusive with the other update paths — when present, only the club-add logic runs. It is bot only: a person joins a club by their own action, through `POST /join`. The `remove_from_club` action cannot be combined with any other field. It requires the caller to be an admin or owner of the target club; removing an admin requires the owner, and the club owner can never be removed. Only the target's membership in that one club is deleted.
-         *     A user caller can only remove memberships through `clubs` and can only clear `discord_id`. A rejected request changes nothing.
+         *     A user caller can only remove memberships through `clubs` and can only clear `discord_id`. `books_read` and `platform_metadata` are bot only: they are ignored when a user caller sends them. A rejected request changes nothing.
          */
         put: operations["updateMember"];
         /**
@@ -1105,7 +1105,7 @@ export interface components {
             /** @description Discord user snowflake ID. Pass null to clear it. A user caller can only pass null. */
             discord_id?: string | null;
             platform_metadata?: components["schemas"]["JsonObject"];
-            /** @description Full list of Club IDs this member should belong to. Diffed against existing to add/remove. A user caller can only remove clubs this way. */
+            /** @description Full list of Club IDs this member should belong to. Diffed against existing to add/remove. A user caller can only remove clubs this way. A club owner cannot leave this way; ownership must be transferred first. */
             clubs?: string[];
             club_roles?: components["schemas"]["MemberClubRoles"];
             /** @description Bot (service role) callers only: a user caller gets 403, and people join through `POST /join`. Club ID to add the target member (`id`) to. When present, all other update fields are ignored. The target member is added with the `member` role. */
@@ -1424,10 +1424,12 @@ export interface components {
         };
         DiscussionNoteCreateRequest: {
             discussion_id: string;
+            /** @description 1–15000 characters, counted as UTF-16 code units (String.length in JS and Kotlin), and not empty after trimming */
             content: string;
         };
         DiscussionNoteUpdateRequest: {
             id: string;
+            /** @description 1–15000 characters, counted as UTF-16 code units (String.length in JS and Kotlin), and not empty after trimming */
             content: string;
         };
         /** @description An entry on a Board: a written post (`kind: post`) or a member's Ready entry (`kind: ready`). */
@@ -1590,7 +1592,7 @@ export interface components {
         ProgressCreateRequest: {
             /** @description Local DB book ID */
             book_id: number;
-            /** @description Optional session this progress entry is linked to */
+            /** @description Optional session this progress entry is linked to. Must belong to a club the caller is in. */
             session_id?: string;
             /** @enum {string} */
             progress_type: "page" | "percent";
@@ -1873,6 +1875,13 @@ export interface operations {
                     "application/json": components["schemas"]["DeleteResponse"];
                 };
             };
+            /** @description A user caller is not the club owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Club not found */
             404: {
                 headers: {
@@ -1958,7 +1967,7 @@ export interface operations {
                     "application/json": components["schemas"]["MemberUpdateResponse"] | components["schemas"]["MemberAddToClubResponse"] | components["schemas"]["MemberRemoveFromClubResponse"];
                 };
             };
-            /** @description Invalid input — e.g. id is not a positive integer, clubs is not an array, one or more club IDs in `clubs` do not exist, club_roles is malformed or references an invalid role, the member is not part of a club referenced in club_roles, assigning 'owner' to a member who is already that club's owner, add_to_club or remove_from_club is empty, remove_from_club is combined with other update fields, remove_from_club targets the club owner, or handle does not match `^[a-z0-9]+(-[a-z0-9]+)*$` (2-30 chars). */
+            /** @description Invalid input — e.g. id is not a positive integer, clubs is not an array, one or more club IDs in `clubs` do not exist, club_roles is malformed or references an invalid role, the member is not part of a club referenced in club_roles, assigning 'owner' to a member who is already that club's owner, add_to_club or remove_from_club is empty, remove_from_club is combined with other update fields, remove_from_club targets the club owner, `clubs` drops a club the member owns, or handle does not match `^[a-z0-9]+(-[a-z0-9]+)*$` (2-30 chars). */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3143,7 +3152,7 @@ export interface operations {
                     "application/json": components["schemas"]["DiscussionNote"];
                 };
             };
-            /** @description Validation failure */
+            /** @description Validation failure: missing id, or content empty after trimming or longer than 15000 characters */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3195,7 +3204,7 @@ export interface operations {
                     "application/json": components["schemas"]["DiscussionNote"];
                 };
             };
-            /** @description Validation failure */
+            /** @description Validation failure: missing discussion_id, or content empty after trimming or longer than 15000 characters */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3216,7 +3225,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Discussion not found, or no member record for the authenticated user */
+            /** @description Discussion not found, the caller is not a member of its club, or no member record for the authenticated user */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3881,7 +3890,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Member or book not found */
+            /** @description Member or book not found, or session_id names a session that does not exist or belongs to a club the caller is not in */
             404: {
                 headers: {
                     [name: string]: unknown;
