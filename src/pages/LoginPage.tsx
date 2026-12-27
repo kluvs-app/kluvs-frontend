@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { MIN_PASSWORD_LENGTH, PASSWORD_TOO_SHORT_MESSAGE } from '../constants/password'
 import { readNextPath } from '../utils/nextPath'
 import Button from '../components/ui/Button'
 import Icon from '../components/ui/Icon'
@@ -96,6 +97,10 @@ export default function LoginPage() {
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setEmailError(null)
+    if (emailMode !== 'signin' && password.length < MIN_PASSWORD_LENGTH) {
+      setEmailError(PASSWORD_TOO_SHORT_MESSAGE)
+      return
+    }
     try {
       setSigningIn('email')
       if (emailMode === 'signin') {
