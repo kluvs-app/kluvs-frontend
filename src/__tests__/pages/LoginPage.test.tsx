@@ -425,6 +425,18 @@ describe('LoginPage — email sign-in form', () => {
     })
   })
 
+  it('does not length-check the password at sign-in', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(await screen.findByPlaceholderText(/email address/i), 'user@example.com')
+    await user.type(screen.getByPlaceholderText(/password/i), '123456')
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }))
+    expect(mockSupabase.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: 'user@example.com',
+      password: '123456',
+    })
+  })
+
   it('shows "Signing in…" label while submitting', async () => {
     mockSupabase.auth.signInWithPassword.mockImplementation(() => new Promise(() => {}))
     const user = userEvent.setup()
@@ -494,6 +506,30 @@ describe('LoginPage — email sign-up form', () => {
     expect(mockSupabase.auth.signUp).toHaveBeenCalledWith({
       email: 'new@example.com',
       password: 'newpassword',
+    })
+  })
+
+  it('rejects a password under 8 characters without calling signUp', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /^sign up$/i }))
+    await user.type(screen.getByPlaceholderText(/email address/i), 'new@example.com')
+    await user.type(screen.getByPlaceholderText(/password/i), '1234567')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    expect(screen.getByText('Password must be at least 8 characters.')).toBeInTheDocument()
+    expect(mockSupabase.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('accepts a password of exactly 8 characters', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /^sign up$/i }))
+    await user.type(screen.getByPlaceholderText(/email address/i), 'new@example.com')
+    await user.type(screen.getByPlaceholderText(/password/i), '12345678')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+    expect(mockSupabase.auth.signUp).toHaveBeenCalledWith({
+      email: 'new@example.com',
+      password: '12345678',
     })
   })
 
