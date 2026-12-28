@@ -32,8 +32,6 @@ export type Book = Schemas['Book']
 export type MemberClub = Schemas['MemberClubEntry']
 /** Spec: `MemberGetResponse` = allOf(Member, { clubs: MemberClubEntry[], shame_clubs }). */
 export type Member = Schemas['MemberGetResponse']
-/** One result of GET /member?search= (spec: `MemberSearchResult`). */
-export type MemberSearchResult = Schemas['MemberSearchResult']
 export type UserRole = NonNullable<MemberClub['role']>
 export type ShelfValue = Schemas['ShelfStatus']
 export type ShelfEntry = Schemas['ShelfEntry']
@@ -73,8 +71,6 @@ export type SessionFinishResponse = Schemas['SessionFinishResponse']
 export type ReadingLogResponse = Schemas['SessionReadingLogResponse']
 export type ReadingLog = Schemas['SessionReadingLogGroups']
 export type ReadingLogEntry = Schemas['SessionReadingLogEntry']
-/** Spec: `MemberSearchResponse` (GET /member?search=). */
-export type MemberSearchResponse = Schemas['MemberSearchResponse']
 export type BookSearchResponse = Schemas['BookSearchResponse']
 export type BookRegistrationResponse = Schemas['BookRegistrationResponse']
 /** Spec: `BookEnrichmentResponse`. `volumeInfo`/`authorInfo` are `null` when a lookup fails or its param was omitted. */

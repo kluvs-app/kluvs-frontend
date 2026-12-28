@@ -6,7 +6,6 @@ import EditBookModal from '../components/modals/EditBookModal'
 import NewSessionModal from '../components/modals/NewSessionModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
 import MemberModal from '../components/modals/MemberModal'
-import AddMemberModal from '../components/modals/AddMemberModal'
 import DeleteMemberModal from '../components/modals/DeleteMemberModal'
 import DeleteDiscussionModal from '../components/modals/DeleteDiscussionModal'
 import DeleteClubModal from '../components/modals/DeleteClubModal'
@@ -94,7 +93,6 @@ export default function ClubDetailPage() {
   const [showEditClubModal, setShowEditClubModal] = useState(false)
   const [showDeleteClubModal, setShowDeleteClubModal] = useState(false)
   const [clubToDelete, setClubToDelete] = useState<{ id: string; name: string } | null>(null)
-  const [showAddMemberModal, setShowAddMemberModal] = useState(false)
   const [showMemberModal, setShowMemberModal] = useState(false)
   const [editingMember, setEditingMember] = useState<ClubMember | null>(null)
   const [showDeleteMemberModal, setShowDeleteMemberModal] = useState(false)
@@ -134,9 +132,6 @@ export default function ClubDetailPage() {
   const handleDeleteDiscussion = (d: Discussion) => {
     setDiscussionToDelete(d)
     setShowDeleteDiscussionModal(true)
-  }
-  const handleAddMember = () => {
-    setShowAddMemberModal(true)
   }
   const handleEditMember = (m: ClubMember) => {
     setEditingMember(m)
@@ -422,7 +417,7 @@ export default function ClubDetailPage() {
                     {isAdmin && (
                       <Button
                         variant="outlined"
-                        onClick={handleAddMember}
+                        onClick={() => setShowShareModal(true)}
                       >
                         <span aria-hidden>+</span>
 Invite
@@ -457,7 +452,7 @@ Invite
                       </p>
                       <Button
                         variant="primary"
-                        onClick={handleAddMember}
+                        onClick={() => setShowShareModal(true)}
                       >
                         Invite Members
                       </Button>
@@ -794,7 +789,7 @@ Invite
                   {clubMembers.length} members
                 </p>
                 {isAdmin && (
-                  <Button variant="outlined" onClick={handleAddMember}>
+                  <Button variant="outlined" onClick={() => setShowShareModal(true)}>
                     + Invite
                   </Button>
                 )}
@@ -825,7 +820,7 @@ Invite
                   heading="Just you, for now."
                   body="Invite others to get the conversation going."
                   illustration="empty-members"
-                  action={<Button variant="primary" onClick={handleAddMember}>Invite Members</Button>}
+                  action={<Button variant="primary" onClick={() => setShowShareModal(true)}>Invite Members</Button>}
                   compact
                   className="mt-5"
                 />
@@ -859,14 +854,6 @@ Invite
         selectedClub={club}
         editingDiscussion={editingDiscussion}
         onDiscussionSaved={refreshClub}
-        onError={setError}
-      />
-      <AddMemberModal
-        isOpen={showAddMemberModal}
-        onClose={() => setShowAddMemberModal(false)}
-        selectedClub={club}
-        onMemberAdded={refreshClub}
-        onClubUpdated={refreshClub}
         onError={setError}
       />
       <MemberModal
