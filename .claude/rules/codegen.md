@@ -45,6 +45,9 @@ This covers spec changes from `kluvs-api` arriving through the bot's regen PR. A
    - The PR is opened by the `kluvs-spec-bot` GitHub App, so regular CI (lint, type-check, tests, build) runs on it automatically.
 3. A human reviews and merges it. If type-check fails, the app code needs changing in a separate PR, **stacked on the regen PR**:
    - Cut the fix branch from `origin/chore/regenerate-api-types` and open it with `--base chore/regenerate-api-types`, so its diff shows only the app-code fixes.
-   - Merge order: squash-merge the regen PR, retarget the fix PR to `develop`, then squash-merge it. The spec update and its fixes land as two consecutive commits.
+   - Link the two into a GitHub stack, regen PR first: `gh stack link --base develop <regen PR> <fix PR>` (needs `gh extension install github/gh-stack`). CI then runs on the fix PR too.
+     - Always pass `--base develop`: it defaults to `main`. Pass PR numbers, not branch names, because branch names also get pushed.
+     - Don't use the extension's `rebase`, `sync`, `submit` or `merge`. We never rebase, and a human merges.
+   - Merging: once the fix PR's checks pass, a human squash-merges the whole stack from the GitHub UI. The regen PR's own checks can stay red, because its fix is in the PR above. The spec update and its fixes land as two consecutive commits.
    - Don't cut the fix branch from `develop` and merge the regen branch into it. That hides the regen PR inside the fix PR.
 4. Don't release app code that calls a new or changed operation until the backend release that implements it is in production.
