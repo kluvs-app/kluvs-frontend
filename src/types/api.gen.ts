@@ -121,12 +121,14 @@ export interface paths {
         put: operations["updateSession"];
         /**
          * Create Session
-         * @description Create a new reading session for a club. Prefer `book_id` (a registered book's local DB ID). The inline `book` object is supported as a deprecated fallback.
+         * @description Create a new reading session for a club. Prefer `book_id` (a registered book's local DB ID). The inline `book` object is supported as a deprecated fallback. A user caller must be an owner or admin of the club.
+         *
+         *     With `replaces_session_id`, the new session takes the place of the club's active one (changing the book): the old session and its discussions are deleted, and the members who were reading it are marked as reading the new one. Either all of it happens or nothing changes.
          */
         post: operations["createSession"];
         /**
          * Delete Session
-         * @description Delete a session and its discussions. The associated book is kept in the library.
+         * @description Delete a session and its discussions. The associated book is kept in the library. If the session was active, the "currently_reading" shelf entry it added for each reading member is removed, unless they are reading the same book in another active session.
          */
         delete: operations["deleteSession"];
         options?: never;
@@ -1225,8 +1227,10 @@ export interface components {
             location?: string;
         };
         SessionCreateRequest: {
-            /** @description Optional session ID. Generated (UUID) when omitted. */
+            /** @description Optional session ID. Generated (UUID) when omitted. Required with `replaces_session_id`. */
             id?: string;
+            /** @description The club's active session to replace with this one. Requires `id` and `book_id`; `book` and `discussions` are not accepted, and `all_reading` is ignored because reading members carry over from the old session. To retry, send the same request with the same `id`: if the replacement already happened, the new session is returned. */
+            replaces_session_id?: string;
             /** @description The ID of the club hosting this session. */
             club_id: string;
             /** @description Preferred. The local DB ID of a pre-registered book (from POST /book). */
@@ -2413,15 +2417,29 @@ export interface operations {
                     "application/json": components["schemas"]["SessionCreateResponse"];
                 };
             };
-            /** @description Missing required fields (club_id, or neither book_id nor book) */
+            /** @description Missing required fields (club_id, or neither book_id nor book). With `replaces_session_id`: `id` or `book_id` is missing, `book` or `discussions` was sent, or the session to replace is finished or belongs to another club */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Club not found, or book_id not found */
+            /** @description A user caller is not an owner or admin of the club */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Club not found, book_id not found, or the session to replace not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description With `replaces_session_id`: `id` is already used by a different session */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
