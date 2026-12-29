@@ -595,7 +595,7 @@ export interface paths {
         };
         /**
          * Get the caller's push notification preferences
-         * @description Returns which kinds of push notification the calling user receives. A user who has never saved preferences gets every kind turned on (all four fields true).
+         * @description Returns which kinds of push notification the calling user receives. A user who has never saved preferences gets every kind turned on (every field true).
          */
         get: operations["getNotificationPreferences"];
         /**
@@ -1697,6 +1697,8 @@ export interface components {
         NotificationPreferences: {
             discussion_reminders: boolean;
             new_discussion: boolean;
+            /** @description A new post on the Board of a discussion the caller RSVP'd yes or maybe to. Their own posts never notify them. */
+            new_discussion_post: boolean;
             session_started: boolean;
             member_joined: boolean;
         };
@@ -1704,6 +1706,8 @@ export interface components {
         NotificationPreferencesUpdate: {
             discussion_reminders?: boolean;
             new_discussion?: boolean;
+            /** @description A new post on the Board of a discussion the caller RSVP'd yes or maybe to. Their own posts never notify them. */
+            new_discussion_post?: boolean;
             session_started?: boolean;
             member_joined?: boolean;
         };
