@@ -220,33 +220,35 @@ describe('EditSessionModal', () => {
       expect(screen.getByRole('button', { name: /restart with new book/i })).not.toBeDisabled()
     })
 
-    it('should delete the old session, create a new one, and carry over reading members', async () => {
+    it('should replace the session in a single call', async () => {
       const user = userEvent.setup()
       render(<EditSessionModal {...defaultProps} />)
       await user.click(screen.getByRole('button', { name: 'Change Book' }))
       await user.click(screen.getByTestId('mock-select-book'))
       await user.click(screen.getByRole('button', { name: /restart with new book/i }))
-
-      await waitFor(() => {
-        expect(mockInvoke).toHaveBeenNthCalledWith(1, 'session?id=session-1', { method: 'DELETE' })
-        expect(mockInvoke).toHaveBeenNthCalledWith(2, 'session', expect.objectContaining({
-          method: 'POST',
-          body: expect.objectContaining({ club_id: mockClub.id, book_id: 99, all_reading: false }),
-        }))
-        expect(mockInvoke).toHaveBeenNthCalledWith(3, 'session', expect.objectContaining({
-          method: 'PUT',
-          body: { id: 'session-2', session_members: [{ member_id: 1, is_reading: true }] },
-        }))
-      })
 
       await waitFor(() => {
         expect(defaultProps.onSessionUpdated).toHaveBeenCalledTimes(1)
         expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
       })
+      expect(mockInvoke).toHaveBeenCalledTimes(1)
+      expect(mockInvoke).toHaveBeenCalledWith('session', {
+        method: 'POST',
+        body: {
+          id: expect.any(String),
+          club_id: mockClub.id,
+          book_id: 99,
+          due_date: undefined,
+          replaces_session_id: 'session-1',
+        },
+      })
     })
 
-    it('should call onError if deleting the old session fails', async () => {
-      mockInvoke.mockResolvedValueOnce({ data: null, error: new Error('Delete failed') })
+    it('should stay open on failure and retry with the same session id', async () => {
+      let count = 0
+      const uuid = vi.spyOn(crypto, 'randomUUID')
+        .mockImplementation(() => `00000000-0000-4000-8000-00000000000${count++}`)
+      mockInvoke.mockResolvedValueOnce({ data: null, error: new Error('Network error') })
       const user = userEvent.setup()
       render(<EditSessionModal {...defaultProps} />)
       await user.click(screen.getByRole('button', { name: 'Change Book' }))
@@ -254,9 +256,18 @@ describe('EditSessionModal', () => {
       await user.click(screen.getByRole('button', { name: /restart with new book/i }))
 
       await waitFor(() => {
-        expect(defaultProps.onError).toHaveBeenCalledWith('Delete failed')
+        expect(defaultProps.onError).toHaveBeenCalledWith('Network error')
       })
+      expect(defaultProps.onClose).not.toHaveBeenCalled()
       expect(defaultProps.onSessionUpdated).not.toHaveBeenCalled()
+
+      await user.click(screen.getByRole('button', { name: /restart with new book/i }))
+      await waitFor(() => {
+        expect(defaultProps.onSessionUpdated).toHaveBeenCalledTimes(1)
+      })
+      expect(mockInvoke).toHaveBeenCalledTimes(2)
+      expect(mockInvoke.mock.calls[1][1].body.id).toBe(mockInvoke.mock.calls[0][1].body.id)
+      uuid.mockRestore()
     })
   })
 })

@@ -18,14 +18,6 @@ vi.mock('../../supabase', () => {
   }
 })
 
-vi.mock('../../components/modals/EditBookModal', () => ({
-  default: ({ isOpen, onBookUpdated, onClose }: any) => isOpen ? (
-    <div role="dialog" data-testid="edit-book-modal">
-      <button onClick={onBookUpdated} data-testid="modal-book-save">Save</button>
-      <button onClick={onClose}>Close</button>
-    </div>
-  ) : null,
-}))
 vi.mock('../../components/modals/NewSessionModal', () => ({
   default: ({ isOpen, onSessionCreated, onClose }: any) => isOpen ? (
     <div role="dialog" data-testid="new-session-modal">
