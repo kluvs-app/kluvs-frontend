@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { invokeFunction } from '../supabase'
 import type { Club, ClubMember, Discussion, ReadingProgress, SessionUpdateResponse, UserRole } from '../types'
-import EditBookModal from '../components/modals/EditBookModal'
 import NewSessionModal from '../components/modals/NewSessionModal'
 import DiscussionModal from '../components/modals/DiscussionModal'
 import MemberModal from '../components/modals/MemberModal'
@@ -84,7 +83,6 @@ export default function ClubDetailPage() {
   const isAdmin = clubRole === 'admin' || clubRole === 'owner'
 
   // Modal state
-  const [showEditBookModal, setShowEditBookModal] = useState(false)
   const [showNewSessionModal, setShowNewSessionModal] = useState(false)
   const [showAddDiscussionModal, setShowAddDiscussionModal] = useState(false)
   const [editingDiscussion, setEditingDiscussion] = useState<Discussion | null>(null)
@@ -831,13 +829,6 @@ Invite
       </div>
 
       {/* Modals */}
-      <EditBookModal
-        isOpen={showEditBookModal}
-        onClose={() => setShowEditBookModal(false)}
-        selectedClub={club}
-        onBookUpdated={refreshClub}
-        onError={setError}
-      />
       <NewSessionModal
         isOpen={showNewSessionModal}
         onClose={() => setShowNewSessionModal(false)}
