@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { invokeFunction, getAvatarUrl } from '../../supabase'
-import type { Club, ClubMember, DeleteResponse, SessionCreateResponse, SessionUpdateResponse } from '../../types'
+import type { Club, ClubMember, SessionCreateResponse, SessionUpdateResponse } from '../../types'
 import BookSearchInput from '../BookSearchInput'
 import KluvsSpinner from '../KluvsSpinner'
 import Avatar from '../ui/Avatar'
@@ -48,6 +48,8 @@ export default function EditSessionModal({
   const [newBookId, setNewBookId] = useState<number | null>(null)
   const [newDueDate, setNewDueDate] = useState('')
   const [bookKey, setBookKey] = useState(0)
+  // Chosen up front and kept across retries, so retrying a change that went through can't start another session.
+  const [newSessionId, setNewSessionId] = useState('')
 
   useEffect(() => {
     if (!isOpen || !session) return
@@ -62,6 +64,7 @@ export default function EditSessionModal({
     setNewBookId(null)
     setNewDueDate('')
     setBookKey(k => k + 1)
+    setNewSessionId(crypto.randomUUID())
   }, [isOpen, session, members])
 
   if (!isOpen || !session) return null
@@ -125,23 +128,18 @@ export default function EditSessionModal({
       setLoading(true)
       onError('')
 
-      const { error: deleteError } = await invokeFunction<DeleteResponse>(`session?id=${encodeURIComponent(session.id)}`, { method: 'DELETE' })
-      if (deleteError) throw deleteError
-
-      const { data, error: createError } = await invokeFunction<SessionCreateResponse>('session', {
+      // One all-or-nothing call: ends the current session, starts the new one and carries over its readers.
+      const { error } = await invokeFunction<SessionCreateResponse>('session', {
         method: 'POST',
-        body: { club_id: selectedClub.id, book_id: newBookId, due_date: newDueDate || undefined, all_reading: false }
+        body: {
+          id: newSessionId,
+          club_id: selectedClub.id,
+          book_id: newBookId,
+          due_date: newDueDate || undefined,
+          replaces_session_id: session.id,
+        }
       })
-      if (createError) throw createError
-      const newSessionId = data?.session.id
-      if (!newSessionId) throw new Error('Failed to create new session')
-
-      const readingMembers = (session.members ?? [])
-        .filter(sm => sm.is_reading)
-        .map(sm => ({ member_id: sm.member_id, is_reading: true }))
-      if (readingMembers.length > 0) {
-        await invokeFunction<SessionUpdateResponse>('session', { method: 'PUT', body: { id: newSessionId, session_members: readingMembers } })
-      }
+      if (error) throw error
 
       onClose()
       onSessionUpdated()
