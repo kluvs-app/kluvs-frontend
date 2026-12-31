@@ -71,6 +71,8 @@ describe('ReadingProgressModal', () => {
       updated_at: new Date().toISOString(),
       completed_at: null,
       book: null,
+      edition_id: null,
+      edition: null,
     }
 
     render(<ReadingProgressModal {...defaultProps} existing={existing} />)
@@ -180,6 +182,8 @@ describe('ReadingProgressModal', () => {
       updated_at: new Date().toISOString(),
       completed_at: null,
       book: null,
+      edition_id: null,
+      edition: null,
     }
 
     vi.mocked(invokeFunction).mockResolvedValue({

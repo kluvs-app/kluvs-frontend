@@ -28,6 +28,8 @@ const baseProgress: ReadingProgress = {
   updated_at: '2026-01-02T00:00:00Z',
   completed_at: null,
   book: null,
+  edition_id: null,
+  edition: null,
 }
 
 function fill(container: HTMLElement) {
