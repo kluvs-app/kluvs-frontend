@@ -295,6 +295,25 @@ describe('BooksPage', () => {
 
       expect(screen.getByRole('heading', { name: /the great gatsby/i })).toBeInTheDocument()
     })
+
+    it('a shelved book without a Google ID loads its status without being registered again', async () => {
+      const book: Book = { id: 42, title: 'The Great Gatsby', author: 'F. Scott Fitzgerald' }
+      mockSupabase.functions.invoke.mockImplementation((endpoint: string) => {
+        if (endpoint === 'shelf') return Promise.resolve({ data: { success: true, shelves: [{ shelf: 'read', book }] }, error: null })
+        return Promise.resolve({ data: null, error: null })
+      })
+      await renderAndWait()
+
+      await act(async () => {
+        fireEvent.click(screen.getByText('The Great Gatsby'))
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const { invoke } = mockSupabase.functions
+      expect(invoke).not.toHaveBeenCalledWith('book', expect.anything())
+      expect(invoke).toHaveBeenCalledWith('like?book_id=42', { method: 'GET' })
+      expect(invoke).toHaveBeenCalledWith('shelf?book_id=42', { method: 'GET' })
+    })
   })
 
   describe('Search', () => {
