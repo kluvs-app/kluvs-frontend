@@ -6,11 +6,12 @@ import { mockAdminMember } from '../../utils/mocks'
 
 const mockInvoke = vi.fn()
 const mockUpload = vi.fn()
+const mockRemove = vi.fn()
 
 vi.mock('../../../supabase', () => ({
   supabase: {
     functions: { invoke: (...args: any[]) => mockInvoke(...args) },
-    storage: { from: () => ({ upload: mockUpload }) },
+    storage: { from: () => ({ upload: mockUpload, remove: mockRemove }) },
   },
   invokeFunction: (...args: any[]) => mockInvoke(...args),
   getAvatarUrl: (path: string) => `https://storage.example.com/${path}`,
@@ -192,11 +193,24 @@ describe('EditProfileModal', () => {
 
       await waitFor(() => {
         expect(mockUpload).toHaveBeenCalledWith(
-          expect.stringContaining('avatars/'),
+          expect.stringMatching(/^1\/\d+\.jpg$/),
           file,
           expect.objectContaining({ upsert: true })
         )
       })
+    })
+
+    it('removes the previous avatar after saving a new one', async () => {
+      mockRemove.mockResolvedValue({ error: null })
+      const user = userEvent.setup()
+      render(<EditProfileModal {...defaultProps} />)
+
+      const file = new File(['avatar'], 'photo.jpg', { type: 'image/jpeg' })
+      await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      await waitFor(() => expect(mockRemove).toHaveBeenCalledWith([mockAuthMember.avatar_path]))
+      expect(mockRemove).toHaveBeenCalledTimes(1)
     })
   })
 
