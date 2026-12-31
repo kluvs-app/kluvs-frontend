@@ -75,4 +75,10 @@ jobs:
             }
           extensions: |
             ["https://github.com/gemini-cli-extensions/code-review"]
-          prompt: /pr-code-review
+          # The extension's $REPOSITORY etc. were not filled in from env, so pass them here.
+          prompt: >-
+            /pr-code-review
+            Repository: ${{ github.repository }}.
+            Pull request number: ${{ github.event.issue.number }}.
+            Before judging the diff, read the related code: callers, types and tests.
+            My comment, which may name a focus: ${{ github.event.comment.body }}
