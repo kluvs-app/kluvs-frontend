@@ -880,6 +880,7 @@ export interface components {
             /** @description Local DB id. Absent/null for Google Books search results that have not been registered yet. */
             id?: number | null;
             title: string;
+            subtitle?: string | null;
             author: string;
             edition?: string | null;
             year?: number | null;
@@ -895,6 +896,7 @@ export interface components {
             external_google_id?: string | null;
             /** @description Hardcover book ID. Null when the book is not linked to Hardcover. */
             hardcover_book_id?: number | null;
+            /** @description Plain text, without HTML or Markdown */
             description?: string | null;
             /** @description Kluvs ID of the book's default edition */
             default_edition_id?: number | null;
@@ -981,6 +983,7 @@ export interface components {
             publisher: string | null;
             /** Format: date */
             release_date: string | null;
+            /** @description Language code, e.g. `en`: ISO 639-1, or ISO 639-2 when the language has no two-letter code */
             language: string | null;
             /** @description Cover image URL */
             cover_url: string | null;
@@ -1020,8 +1023,10 @@ export interface components {
         AuthorTopBook: {
             /** @description Kluvs book ID. Null when the work is not in the Kluvs library. */
             book_id: number | null;
-            /** @description Hardcover book ID */
+            /** @description Hardcover book ID, to send to `POST /book-import` */
             hardcover_book_id: number | null;
+            /** @description Google Books volume ID. Set when the book comes from Google Books, to send to `POST /book-import`. */
+            google_volume_id: string | null;
             title: string;
             release_year: number | null;
             /** @description Cover image URL */
@@ -1029,6 +1034,8 @@ export interface components {
         };
         AuthorDetail: {
             name: string;
+            /** @description Short description, e.g. "American novelist" */
+            description: string | null;
             bio: string | null;
             /**
              * @description Where `bio` comes from
@@ -1039,13 +1046,17 @@ export interface components {
             born_year: number | null;
             death_year: number | null;
             wikipedia_url: string | null;
-            /** @description The author's top books, at most 10. Empty when Hardcover is unavailable. */
+            /** @description The author's top books, at most 10, without the requested book. They come from Google Books when the author is not known on Hardcover or Hardcover is unavailable. Empty when neither has any. */
             top_books: components["schemas"]["AuthorTopBook"][];
         };
         /** @description A book (work) with its authors and default editions. */
         BookDetail: {
             book: components["schemas"]["Book"];
             authors: components["schemas"]["AuthorDetail"][];
+            /** @description The book's genres, most relevant first; empty when it has none. They come from Hardcover when `hardcover_url` is set, and wherever they are shown Hardcover must then be credited with a link to it. Otherwise they come from Google Books. */
+            genres: string[];
+            /** @description The edition with ID `book.default_edition_id`, whatever its format; null when the book has none. A book that is only on Google Books has its publisher, ISBN and language here, since its format is often `unknown` and `default_editions` is then empty. */
+            default_edition: components["schemas"]["BookEdition"] | null;
             /** @description The book's default edition in each format; null when it has none in that format */
             default_editions: {
                 physical: components["schemas"]["BookEdition"] | null;
@@ -3077,7 +3088,7 @@ export interface operations {
                 book_id: number;
                 /** @description Filter to editions in a specific format */
                 format?: "physical" | "audio" | "ebook" | "unknown";
-                /** @description Filter to editions in a specific language */
+                /** @description Only editions in this language, as a code in the same format as `BookEdition.language`, e.g. `en` */
                 language?: string;
                 /** @description Max editions per page (default 25, max 100) */
                 limit?: number;
