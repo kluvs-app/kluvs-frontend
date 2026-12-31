@@ -1,0 +1,89 @@
+name: Gemini Review
+
+# On demand only: comment `/gemini-review` on a PR, optionally followed by what to focus on.
+on:
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: gemini-review-${{ github.event.issue.number }}-${{ startsWith(github.event.comment.body, '/gemini-review') }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/gemini-review') &&
+      github.event.comment.user.login == 'ivangarzab'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # This repo is public: never run the agent over a fork's files.
+      - name: Refuse fork PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.repo.full_name)"
+          test "$head" = "$GITHUB_REPOSITORY"
+
+      # Comment events check out the default branch unless told otherwise.
+      - name: Check out the PR
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6
+        with:
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          persist-credentials: false
+
+      - name: Review
+        uses: google-github-actions/run-gemini-cli@f77273f4c914e4bf38440cf36a0369cb64a37489 # v0.1.22
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST_NUMBER: ${{ github.event.issue.number }}
+          ADDITIONAL_CONTEXT: ${{ github.event.comment.body }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          # Set the GEMINI_MODEL repo variable to pick a model; empty uses the CLI's default.
+          gemini_model: ${{ vars.GEMINI_MODEL }}
+          settings: |-
+            {
+              "model": { "maxSessionTurns": 50 },
+              "context": { "fileName": ["CLAUDE.md"] },
+              "tools": {
+                "core": [
+                  "activate_skill", "read_file", "grep_search", "glob", "list_directory",
+                  "mcp_github_pull_request_read",
+                  "mcp_github_pull_request_review_write",
+                  "mcp_github_add_comment_to_pending_review"
+                ]
+              },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": [
+                    "run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN",
+                    "ghcr.io/github/github-mcp-server:v0.27.0"
+                  ],
+                  "includeTools": [
+                    "add_comment_to_pending_review",
+                    "pull_request_read",
+                    "pull_request_review_write"
+                  ],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              }
+            }
+          extensions: |
+            ["https://github.com/gemini-cli-extensions/code-review"]
+          # The extension's $REPOSITORY etc. were not filled in from env, so pass them here.
+          prompt: >-
+            /pr-code-review
+            Repository: ${{ github.repository }}.
+            Pull request number: ${{ github.event.issue.number }}.
+            Before judging the diff, read the related code: callers, types and tests.
+            My comment, which may name a focus: ${{ github.event.comment.body }}
