@@ -21,8 +21,9 @@ export default function CoverSlot({
   shadow,
   children,
 }: CoverSlotProps) {
-  const [imgError, setImgError] = useState(false)
-  const showPlaceholder = !imageUrl || imgError
+  // The URL that failed, so a new one gets its own try
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const showPlaceholder = !imageUrl || imageUrl === failedUrl
   const patternId = `kluvs-hex-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
   return (
@@ -59,7 +60,7 @@ export default function CoverSlot({
           src={imageUrl}
           alt={alt}
           className="absolute inset-0 w-full h-full object-cover"
-          onError={() => setImgError(true)}
+          onError={() => setFailedUrl(imageUrl)}
         />
       )}
       {showPlaceholder && label && (

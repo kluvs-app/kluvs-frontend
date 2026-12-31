@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '../../utils/test-utils'
+import { fireEvent, render, screen } from '../../utils/test-utils'
 import CoverSlot from '../../../components/ui/CoverSlot'
 
 describe('CoverSlot', () => {
@@ -47,6 +47,17 @@ describe('CoverSlot', () => {
       )
       const slot = container.firstChild
       expect(slot).toBeInTheDocument()
+    })
+  })
+
+  describe('Broken images', () => {
+    it('shows the placeholder, then tries again when the URL changes', () => {
+      const { rerender } = render(<CoverSlot imageUrl="https://example.com/broken.gif" />)
+      fireEvent.error(screen.getByAltText('Book cover'))
+      expect(screen.queryByAltText('Book cover')).not.toBeInTheDocument()
+
+      rerender(<CoverSlot imageUrl="https://example.com/cover.jpg" />)
+      expect(screen.getByAltText('Book cover')).toHaveAttribute('src', 'https://example.com/cover.jpg')
     })
   })
 
