@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
 import type { BoardPost as BoardPostEntry } from '../types'
 import { getAvatarUrl } from '../supabase'
 import { formatBoardTime } from '../utils/board'
 import Avatar from './ui/Avatar'
+import ClampedText from './ui/ClampedText'
 import KebabMenu, { type KebabMenuItem } from './ui/KebabMenu'
 import SpoilerCover from './SpoilerCover'
 
@@ -30,19 +30,6 @@ export default function BoardPost({
   post, isOwn, canModerate, revealed, expanded, onReveal, onHide, onExpand, onEdit, onDelete,
 }: BoardPostProps) {
   const { author } = post
-  const bodyRef = useRef<HTMLParagraphElement>(null)
-  const [isClamped, setIsClamped] = useState(false)
-  const bodyVisible = !post.has_spoilers || revealed
-
-  // Show "Read more" only when the 6-line clamp actually cuts the text.
-  useLayoutEffect(() => {
-    const el = bodyRef.current
-    if (!el || expanded) {
-      setIsClamped(false)
-      return
-    }
-    setIsClamped(el.scrollHeight > el.clientHeight)
-  }, [post.content, expanded, bodyVisible])
 
   const menuItems: KebabMenuItem[] = isOwn
     ? [
@@ -54,23 +41,7 @@ export default function BoardPost({
       : []
 
   const body = (
-    <>
-      <p
-        ref={bodyRef}
-        className={`t-body-m text-[var(--color-text-primary)] whitespace-pre-wrap break-words ${expanded ? '' : 'line-clamp-6'}`}
-      >
-        {post.content}
-      </p>
-      {isClamped && (
-        <button
-          type="button"
-          onClick={onExpand}
-          className="no-touch-target t-label text-[var(--color-label-variant)] mt-1 hover:underline"
-        >
-          Read more
-        </button>
-      )}
-    </>
+    <ClampedText text={post.content} expanded={expanded} onExpand={onExpand} className="whitespace-pre-wrap" />
   )
 
   return (

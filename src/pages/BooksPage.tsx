@@ -11,6 +11,7 @@ import KluvsSpinner from '../components/KluvsSpinner'
 import { useMobileTopBar } from '../contexts/MobileTopBarContext'
 import BookCard from '../components/BookCard'
 import HardcoverCredit from '../components/HardcoverCredit'
+import ClampedText from '../components/ui/ClampedText'
 import CoverSlot from '../components/ui/CoverSlot'
 import KluvsReadBadge from '../components/KluvsReadBadge'
 import { SHELF_SECTIONS } from '../constants/shelves'
@@ -91,6 +92,7 @@ export default function BooksPage() {
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailError, setDetailError]     = useState('')
   const [authorPhotoFailed, setAuthorPhotoFailed] = useState(false)
+  const [bioExpanded, setBioExpanded] = useState(false)
   const [liked, setLiked]           = useState(false)
   const [shelf, setShelf]           = useState<ShelfValue | null>(null)
   const [shelvedBooks, setShelvedBooks]     = useState<ShelfEntry[]>([])
@@ -267,6 +269,7 @@ export default function BooksPage() {
     setSelectedBook(preview)
     setDetail(null)
     setAuthorPhotoFailed(false)
+    setBioExpanded(false)
     setLiked(false)
     setShelf(null)
     loadDetail(ref)
@@ -624,43 +627,47 @@ export default function BooksPage() {
             {/* Panel body */}
             <div className="px-5 lg:px-12 pb-12 pt-5 lg:pt-2">
 
-              <CoverSlot
-                imageUrl={selectedBook.image_url}
-                alt={title}
-                shadow
-                className="w-[120px] sm:w-[148px] aspect-[2/3] mb-[18px]"
-              />
+              <div className="flex items-start gap-4 sm:gap-6 mb-5">
+                <CoverSlot
+                  imageUrl={selectedBook.image_url}
+                  alt={title}
+                  shadow
+                  className="w-[120px] sm:w-[148px] aspect-[2/3]"
+                />
 
-              <h2 className="t-title-l t-feature text-[var(--color-text-primary)] text-pretty mb-1.5 sm:t-headline-s">
-                {title}
-              </h2>
+                <div className="flex-1 min-w-0">
+                  <h2 className="t-title-l t-feature text-[var(--color-text-primary)] text-pretty break-words mb-1.5 sm:t-headline-s">
+                    {title}
+                  </h2>
 
-              {subtitle && (
-                <p className="t-title-s text-[var(--color-text-secondary)] mb-1.5">
-                  {subtitle}
-                </p>
-              )}
+                  {subtitle && (
+                    <p className="t-title-s text-[var(--color-text-secondary)] mb-1.5">
+                      {subtitle}
+                    </p>
+                  )}
 
-              <p className="t-body-m text-[var(--color-text-secondary)] mb-4">
-                {[selectedBook.author, ...metaItems].filter(Boolean).join(' · ')}
-              </p>
+                  <p className="t-body-m text-[var(--color-text-secondary)] mb-4">
+                    {[selectedBook.author, ...metaItems].filter(Boolean).join(' · ')}
+                  </p>
 
-              {/* Genres. Hardcover's terms ask for the credit wherever theirs are shown. */}
-              {loadingDetail ? (
-                <div className="flex gap-2 mb-4">
-                  <Shimmer className="h-6 w-20 rounded-full" />
-                  <Shimmer className="h-6 w-16 rounded-full" />
+                  {/* Genres. Hardcover's terms ask for the credit wherever theirs are shown. */}
+                  {loadingDetail ? (
+                    <div className="flex gap-2">
+                      <Shimmer className="h-6 w-20 rounded-full" />
+                      <Shimmer className="h-6 w-16 rounded-full" />
+                    </div>
+                  ) : (genres.length > 0 || hardcoverUrl) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {genres.map(genre => (
+                        <span key={genre} className="t-fine-print px-[11px] py-[5px] rounded-full border border-[var(--color-divider)] text-[var(--color-text-secondary)] max-w-full truncate">
+                          {genre}
+                        </span>
+                      ))}
+                      {hardcoverUrl && <HardcoverCredit url={hardcoverUrl} />}
+                    </div>
+                  )}
                 </div>
-              ) : (genres.length > 0 || hardcoverUrl) && (
-                <div className="flex flex-wrap items-center gap-2 mb-4">
-                  {genres.map(genre => (
-                    <span key={genre} className="t-fine-print px-[11px] py-[5px] rounded-full border border-[var(--color-divider)] text-[var(--color-text-secondary)] whitespace-nowrap">
-                      {genre}
-                    </span>
-                  ))}
-                  {hardcoverUrl && <HardcoverCredit url={hardcoverUrl} />}
-                </div>
-              )}
+              </div>
 
               {/* Pill row */}
               <div className="flex items-center gap-2.5 mb-7">
@@ -770,9 +777,14 @@ export default function BooksPage() {
                           </div>
                         </div>
                         {author.bio && (
-                          <p className="t-body-m leading-[1.7] text-[var(--color-text-primary)]">
-                            {author.bio}
-                          </p>
+                          <div>
+                            <ClampedText
+                              text={author.bio}
+                              expanded={bioExpanded}
+                              onExpand={() => setBioExpanded(true)}
+                              className="leading-[1.7]"
+                            />
+                          </div>
                         )}
                       </div>
                     )}
