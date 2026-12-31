@@ -236,6 +236,17 @@ export default function BooksPage() {
     setHasMore(false)
   }
 
+  const loadLikeAndShelf = (bookId: number) => {
+    invokeFunction<LikeStatusResponse>('like?book_id=' + bookId, { method: 'GET' })
+      .then(({ data, error }) => {
+        if (!error && data) setLiked(data.liked)
+      }).catch(() => {})
+    invokeFunction<ShelfSingleResponse>('shelf?book_id=' + bookId, { method: 'GET' })
+      .then(({ data, error }) => {
+        if (!error && data) setShelf(data.shelf)
+      }).catch(() => {})
+  }
+
   const handleSelect = (book: Book) => {
     if (book.external_google_id && book.external_google_id === selectedBook?.external_google_id) return
 
@@ -276,6 +287,12 @@ export default function BooksPage() {
         })
     }
 
+    // Already in the library: registering it again could create a second copy
+    if (book.id) {
+      loadLikeAndShelf(book.id)
+      return
+    }
+
     invokeFunction<BookRegistrationResponse>('book', {
       method: 'POST',
       body: {
@@ -293,20 +310,7 @@ export default function BooksPage() {
         const saved = data?.book
         if (saved) {
           setSelectedBook(saved)
-          if (saved.id) {
-            invokeFunction<LikeStatusResponse>('like?book_id=' + saved.id, { method: 'GET' })
-              .then(({ data: likeData, error: likeError }) => {
-                if (!likeError && likeData) {
-                  setLiked(likeData.liked)
-                }
-              }).catch(() => {})
-            invokeFunction<ShelfSingleResponse>('shelf?book_id=' + saved.id, { method: 'GET' })
-              .then(({ data: shelfData, error: shelfError }) => {
-                if (!shelfError && shelfData) {
-                  setShelf(shelfData.shelf)
-                }
-              }).catch(() => {})
-          }
+          if (saved.id) loadLikeAndShelf(saved.id)
         }
       }
     }).catch(() => {})
