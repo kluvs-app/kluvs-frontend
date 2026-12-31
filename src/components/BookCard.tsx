@@ -1,5 +1,5 @@
 import CoverSlot from './ui/CoverSlot'
-import KluvsReadRibbon from './KluvsReadRibbon'
+import KluvsReadCorner from './KluvsReadCorner'
 
 export default function BookCard({ title, year, author, imageUrl, onClick, compact, badge }: {
   title: string
@@ -18,7 +18,7 @@ export default function BookCard({ title, year, author, imageUrl, onClick, compa
         shadow
         className={`${compact ? 'w-[80px] h-[116px]' : 'w-full aspect-[2/3]'} group-hover:opacity-80 transition-opacity`}
       >
-        {badge && <KluvsReadRibbon label={badge.label} size={compact ? 'md' : 'lg'} />}
+        {badge && <KluvsReadCorner label={badge.label} />}
       </CoverSlot>
       <div>
         <p className="t-title-s t-feature line-clamp-2 text-[var(--color-text-primary)]">
