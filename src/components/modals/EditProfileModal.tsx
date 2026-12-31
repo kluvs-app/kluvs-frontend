@@ -66,7 +66,7 @@ export default function EditProfileModal({
       setInlineError(null)
 
       let newAvatarPath = member.avatar_path
-      const previousAvatar = member.avatar_path ? getAvatarUrl(member.avatar_path) : null
+      const previousAvatar = member.avatar_path
 
       if (avatarFile) {
         const ext = avatarFile.name.split('.').pop() ?? 'jpg'

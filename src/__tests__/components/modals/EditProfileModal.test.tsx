@@ -209,7 +209,8 @@ describe('EditProfileModal', () => {
       await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file)
       await user.click(screen.getByRole('button', { name: 'Save' }))
 
-      await waitFor(() => expect(mockRemove).toHaveBeenCalledTimes(1))
+      await waitFor(() => expect(mockRemove).toHaveBeenCalledWith([mockAuthMember.avatar_path]))
+      expect(mockRemove).toHaveBeenCalledTimes(1)
     })
   })
 
