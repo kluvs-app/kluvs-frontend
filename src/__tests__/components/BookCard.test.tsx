@@ -28,14 +28,15 @@ describe('BookCard', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the read ribbon when a badge is given', () => {
-    render(<BookCard title="Dune" onClick={vi.fn()} badge={{ label: 'Read by the club' }} />)
-    expect(screen.getByLabelText('Read by the club')).toHaveClass('kluvs-read-ribbon--lg')
+  it('shows the read corner only when a badge is given', () => {
+    const { rerender } = render(<BookCard title="Dune" onClick={vi.fn()} />)
+    expect(screen.queryByRole('img', { name: 'Read with Kluvs' })).not.toBeInTheDocument()
+    rerender(<BookCard title="Dune" onClick={vi.fn()} badge={{ label: 'Read with Kluvs' }} />)
+    expect(screen.getByRole('img', { name: 'Read with Kluvs' })).toBeInTheDocument()
   })
 
-  it('uses the compact width and md ribbon when compact', () => {
-    render(<BookCard title="Dune" onClick={vi.fn()} compact badge={{ label: 'Read' }} />)
+  it('uses the compact width when compact', () => {
+    render(<BookCard title="Dune" onClick={vi.fn()} compact />)
     expect(screen.getByRole('button')).toHaveClass('w-[80px]')
-    expect(screen.getByLabelText('Read')).toHaveClass('kluvs-read-ribbon--md')
   })
 })

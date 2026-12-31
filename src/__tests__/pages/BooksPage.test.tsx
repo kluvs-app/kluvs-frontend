@@ -258,7 +258,7 @@ describe('BooksPage', () => {
       expect(headings[1]).toHaveTextContent(/want to read/i)
     })
 
-    it('shows a "with Kluvs" ribbon only on session-sourced covers', async () => {
+    it('shows a "with Kluvs" corner only on session-sourced covers', async () => {
       await renderPage([
         shelfEntry({ shelf: 'currently_reading', source: 'session', book: { ...savedGatsby, id: 1, title: 'Book A' } }),
         shelfEntry({ shelf: 'read', source: 'manual', book: { ...savedGatsby, id: 2, title: 'Book B' } }),
