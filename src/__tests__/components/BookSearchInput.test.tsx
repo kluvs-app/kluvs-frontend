@@ -2,17 +2,32 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import BookSearchInput from '../../components/BookSearchInput'
 import { mockBook } from '../utils/mocks'
+import type { BookSearchResult } from '../../types'
 
 const mockInvoke = vi.fn()
 vi.mock('../../supabase', () => ({
   invokeFunction: (...args: unknown[]) => mockInvoke(...args),
 }))
 
-const mockSearchResults = [
-  { id: undefined, title: 'The Hobbit', author: 'J.R.R. Tolkien', year: 1937, external_google_id: 'abc123', image_url: 'https://example.com/hobbit.jpg' },
-  { id: undefined, title: 'Fellowship of the Ring', author: 'J.R.R. Tolkien', year: 1954, external_google_id: 'def456' },
+const hobbit: BookSearchResult = {
+  source: 'hardcover',
+  book_id: null,
+  hardcover_book_id: 10,
+  google_volume_id: null,
+  title: 'The Hobbit',
+  subtitle: null,
+  authors: ['J.R.R. Tolkien'],
+  release_year: 1937,
+  pages: 310,
+  cover_url: 'https://example.com/hobbit.jpg',
+}
+const mockSearchResults: BookSearchResult[] = [
+  hobbit,
+  { ...hobbit, book_id: 8, hardcover_book_id: 11, title: 'Fellowship of the Ring', release_year: 1954, cover_url: null },
 ]
-const mockRegisteredBook = { id: 7, title: 'The Hobbit', author: 'J.R.R. Tolkien', year: 1937 }
+const importedBook = { id: 7, title: 'The Hobbit', author: 'J.R.R. Tolkien', year: 1937 }
+
+const searchResponse = (results: BookSearchResult[]) => ({ data: { results, next_cursor: null }, error: null })
 
 // Fire a change event on the search input and advance through the 400ms debounce.
 // Uses fireEvent (synchronous) to avoid userEvent's keystroke-delay timers conflicting
@@ -65,15 +80,15 @@ describe('BookSearchInput', () => {
   })
 
   describe('Search Behavior', () => {
-    it('should call GET /book with query param after debounce', async () => {
-      mockInvoke.mockResolvedValue({ data: { success: true, books: mockSearchResults }, error: null })
+    it('should call GET /book-search with the query after debounce', async () => {
+      mockInvoke.mockResolvedValue(searchResponse(mockSearchResults))
       render(<BookSearchInput {...defaultProps} />)
 
       await triggerSearch('Tolkien')
 
       expect(mockInvoke).toHaveBeenCalledWith(
-        expect.stringContaining('book?q='),
-        expect.objectContaining({ method: 'GET' })
+        'book-search?q=Tolkien&limit=10',
+        { method: 'GET' }
       )
     })
 
@@ -86,7 +101,7 @@ describe('BookSearchInput', () => {
     })
 
     it('should show results in dropdown after successful search', async () => {
-      mockInvoke.mockResolvedValue({ data: { success: true, books: mockSearchResults }, error: null })
+      mockInvoke.mockResolvedValue(searchResponse(mockSearchResults))
       render(<BookSearchInput {...defaultProps} />)
 
       await triggerSearch('Tolkien')
@@ -96,7 +111,7 @@ describe('BookSearchInput', () => {
     })
 
     it('should show "No books found" when search returns empty', async () => {
-      mockInvoke.mockResolvedValue({ data: { success: true, books: [] }, error: null })
+      mockInvoke.mockResolvedValue(searchResponse([]))
       render(<BookSearchInput {...defaultProps} />)
 
       await triggerSearch('xyznotabook')
@@ -116,73 +131,80 @@ describe('BookSearchInput', () => {
   })
 
   describe('Book Selection', () => {
-    const setupWithResults = async () => {
-      mockInvoke
-        .mockResolvedValueOnce({ data: { success: true, books: mockSearchResults }, error: null })
-        .mockResolvedValueOnce({ data: { success: true, book: mockRegisteredBook }, error: null })
-      render(<BookSearchInput {...defaultProps} />)
+    const pick = (title: string) => act(async () => { fireEvent.click(screen.getByText(title)) })
+    const clear = () => fireEvent.click(screen.getByRole('button', { name: /clear book selection/i }))
+
+    const setupWithResults = async (importResponse: unknown = { data: { book: importedBook }, error: null }) => {
+      mockInvoke.mockImplementation(async (endpoint: string) =>
+        endpoint === 'book-import' ? importResponse : searchResponse(mockSearchResults)
+      )
+      const utils = render(<BookSearchInput {...defaultProps} />)
       await triggerSearch('Tolkien')
+      return utils
     }
+    const imports = () => mockInvoke.mock.calls.filter(([endpoint]) => endpoint === 'book-import')
 
-    it('should show selected book immediately after clicking a result (optimistic)', async () => {
-      await setupWithResults()
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('The Hobbit'))
-      })
+    it('should show the picked book while it is being imported', async () => {
+      await setupWithResults(new Promise(() => {}))
+      await pick('The Hobbit')
 
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      expect(screen.getByText('The Hobbit')).toBeInTheDocument()
+      expect(defaultProps.onSelect).not.toHaveBeenCalled()
     })
 
-    it('should call onSelect with registered book id after POST /book', async () => {
+    it('should import a book that is not in the library and return its ID', async () => {
       await setupWithResults()
+      await pick('The Hobbit')
 
-      await act(async () => {
-        fireEvent.click(screen.getByText('The Hobbit'))
-      })
-
-      expect(defaultProps.onSelect).toHaveBeenCalledWith(7, mockRegisteredBook)
+      expect(mockInvoke).toHaveBeenCalledWith('book-import', { method: 'POST', body: { hardcover_book_id: 10 } })
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(7)
     })
 
-    it('should POST to /book with correct method on selection', async () => {
+    it('should use the ID of a book that is in the library without importing it', async () => {
       await setupWithResults()
+      await pick('Fellowship of the Ring')
 
-      await act(async () => {
-        fireEvent.click(screen.getByText('The Hobbit'))
-      })
-
-      expect(mockInvoke).toHaveBeenCalledWith(
-        'book',
-        expect.objectContaining({ method: 'POST' })
-      )
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(8)
+      expect(imports()).toHaveLength(0)
     })
 
-    it('should show error and revert when POST /book fails with no id', async () => {
-      mockInvoke
-        .mockResolvedValueOnce({ data: { success: true, books: mockSearchResults }, error: null })
-        .mockResolvedValueOnce({ data: null, error: new Error('Registration failed') })
-      render(<BookSearchInput {...defaultProps} />)
+    it('should show an error and go back to the search when the import fails', async () => {
+      await setupWithResults({ data: null, error: new Error('unavailable') })
+      await pick('The Hobbit')
+
+      expect(screen.getByText('Could not add this book. Please try again.')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toBeInTheDocument()
+      expect(defaultProps.onSelect).not.toHaveBeenCalled()
+    })
+
+    it('should leave nothing selected when the pick that replaces another fails', async () => {
+      await setupWithResults({ data: null, error: new Error('unavailable') })
+      await pick('Fellowship of the Ring')
+      clear()
       await triggerSearch('Tolkien')
+      await pick('The Hobbit')
 
-      await act(async () => {
-        fireEvent.click(screen.getByText('The Hobbit'))
-      })
+      expect(defaultProps.onSelect.mock.calls).toEqual([[8], [null]])
+    })
 
-      expect(screen.getByText('Failed to register book. Please try again.')).toBeInTheDocument()
+    it('should not select a book whose import ends after the picker is gone', async () => {
+      let answer = (_: unknown) => {}
+      const { unmount } = await setupWithResults(new Promise(resolve => { answer = resolve }))
+      await pick('The Hobbit')
+      unmount()
+      await act(async () => { answer({ data: { book: importedBook }, error: null }) })
+
+      expect(defaultProps.onSelect).not.toHaveBeenCalled()
     })
   })
 
   describe('Clear Behavior', () => {
-    it('should reset to search input when clear button is clicked', () => {
+    it('should go back to the search input and clear the selection', () => {
       render(<BookSearchInput {...defaultProps} initialBook={mockBook} />)
       fireEvent.click(screen.getByRole('button', { name: /clear book selection/i }))
       expect(screen.getByRole('textbox')).toBeInTheDocument()
-    })
-
-    it('should not call onSelect when cleared', () => {
-      render(<BookSearchInput {...defaultProps} initialBook={mockBook} />)
-      fireEvent.click(screen.getByRole('button', { name: /clear book selection/i }))
-      expect(defaultProps.onSelect).not.toHaveBeenCalled()
+      expect(defaultProps.onSelect).toHaveBeenCalledWith(null)
     })
   })
 })

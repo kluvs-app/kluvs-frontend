@@ -1,20 +1,17 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { invokeFunction } from '../supabase'
-import {
-  bestCoverUrl,
-  extractYear,
-  stripHtml,
-  preferredIsbn,
-  displayLanguage,
-} from '../services/googleBooks'
+import { bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
+import type { BookRef } from '../services/books'
+import { displayLanguage } from '../utils/language'
 import type {
-  AuthorBook, AuthorInfo, Book, BookEnrichmentResponse, BookRegistrationResponse, BookSearchResponse,
-  BookVolumeInfo, LikeStatusResponse, LikeToggleResponse,
+  AuthorTopBook, Book, BookDetail, BookSearchResult, LikeStatusResponse, LikeToggleResponse,
   ShelfAssignResponse, ShelfEntry, ShelfListResponse, ShelfSingleResponse, ShelfValue,
 } from '../types'
 import KluvsSpinner from '../components/KluvsSpinner'
 import { useMobileTopBar } from '../contexts/MobileTopBarContext'
 import BookCard from '../components/BookCard'
+import HardcoverCredit from '../components/HardcoverCredit'
+import ClampedText from '../components/ui/ClampedText'
 import CoverSlot from '../components/ui/CoverSlot'
 import KluvsReadBadge from '../components/KluvsReadBadge'
 import { SHELF_SECTIONS } from '../constants/shelves'
@@ -58,25 +55,10 @@ function LikePill({ liked, onClick, disabled }: {
 
 // ── Grid ──────────────────────────────────────────────────────────────────────
 
-function BookGrid({ books, search, onSelect, badgeFor }: {
-  books: Book[]
-  search?: boolean
-  onSelect: (book: Book) => void
-  badgeFor?: (book: Book) => { label: string } | undefined
-}) {
+function BookGrid({ search, children }: { search?: boolean; children: React.ReactNode }) {
   return (
     <div className={`grid grid-cols-4 ${search ? 'lg:grid-cols-6' : 'lg:grid-cols-8'} gap-x-2.5 gap-y-5 lg:gap-x-4 lg:gap-y-7`}>
-      {books.map((book, i) => (
-        <BookCard
-          key={book.id ?? book.external_google_id ?? i}
-          title={book.title}
-          year={book.year}
-          author={search ? book.author : undefined}
-          imageUrl={book.image_url}
-          onClick={() => onSelect(book)}
-          badge={badgeFor?.(book)}
-        />
-      ))}
+      {children}
     </div>
   )
 }
@@ -101,33 +83,36 @@ export default function BooksPage() {
   const { isOnline } = useAuth()
   const [view, setView]                 = useState<'shelf' | 'search'>('shelf')
   const [query, setQuery]               = useState('')
-  const [results, setResults]           = useState<Book[]>([])
+  const [results, setResults]           = useState<BookSearchResult[]>([])
   const [searching, setSearching]       = useState(false)
   const [searchError, setSearchError]   = useState('')
   const [selectedBook, setSelectedBook]   = useState<Book | null>(null)
-  const [volumeInfo, setVolumeInfo]       = useState<BookVolumeInfo | null>(null)
+  const [selectedRef, setSelectedRef]     = useState<BookRef | null>(null)
+  const [detail, setDetail]               = useState<BookDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
-  const [authorInfo, setAuthorInfo]         = useState<AuthorInfo | null>(null)
-  const [loadingAuthor, setLoadingAuthor]   = useState(false)
+  const [detailError, setDetailError]     = useState('')
   const [authorPhotoFailed, setAuthorPhotoFailed] = useState(false)
-  const [authorBooks, setAuthorBooks]       = useState<AuthorBook[]>([])
+  const [bioExpanded, setBioExpanded] = useState(false)
   const [liked, setLiked]           = useState(false)
   const [shelf, setShelf]           = useState<ShelfValue | null>(null)
   const [shelvedBooks, setShelvedBooks]     = useState<ShelfEntry[]>([])
   const [loadingShelves, setLoadingShelves] = useState(true)
   const [shelvesError, setShelvesError]     = useState('')
-  const [searchPage, setSearchPage]         = useState(0)
-  const [hasMore, setHasMore]               = useState(false)
+  const [nextCursor, setNextCursor]         = useState<string | null>(null)
   const [loadingMore, setLoadingMore]       = useState(false)
   const [showBackToTop, setShowBackToTop]   = useState(false)
 
   const PAGE_SIZE = 12
 
   const debounceRef    = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const activeId       = useRef<string | null>(null)
+  // Only the latest search, and the latest opened book, may update the page
+  const searchRequest  = useRef(0)
+  const detailRequest  = useRef(0)
   const searchInputRef = useRef<HTMLInputElement>(null)
   // Scroll state ref — always current, readable synchronously inside event handlers
-  const scrollStateRef = useRef({ hasMore: false, loadingMore: false, page: 0, query: '' })
+  const scrollStateRef = useRef<{ nextCursor: string | null; loadingMore: boolean; query: string }>(
+    { nextCursor: null, loadingMore: false, query: '' }
+  )
 
   const { setTopBar, resetTopBar } = useMobileTopBar()
 
@@ -151,33 +136,37 @@ export default function BooksPage() {
 
   useEffect(() => { loadShelves() }, [loadShelves])
 
-  const search = useCallback(async (q: string, page = 0) => {
-    if (!q.trim()) { setResults([]); setHasMore(false); return }
-    if (page === 0) setSearching(true)
-    else setLoadingMore(true)
+  const search = useCallback(async (q: string, cursor: string | null = null) => {
+    const request = ++searchRequest.current
+    if (!q.trim()) { setResults([]); setNextCursor(null); return }
+    if (cursor) setLoadingMore(true)
+    else setSearching(true)
     setSearchError('')
     try {
-      const offset = page * PAGE_SIZE
-      const { data, error } = await invokeFunction<BookSearchResponse>(
-        `book?q=${encodeURIComponent(q.trim())}&limit=${PAGE_SIZE}&offset=${offset}`,
-        { method: 'GET' }
-      )
-      if (error) throw error
-      const books = data?.books ?? []
-      const total = data?.total ?? null
-      setResults(prev => page === 0 ? books : [...prev, ...books])
-      setHasMore(total != null ? offset + books.length < total : books.length === PAGE_SIZE)
+      const page = await searchBooks(q, PAGE_SIZE, cursor)
+      if (request !== searchRequest.current) return
+      setResults(prev => {
+        if (!cursor) return page.results
+        // The same book can come back on a later page
+        const seen = new Set(prev.map(bookRefKey))
+        const added = page.results.filter(r => !seen.has(bookRefKey(r)))
+        return added.length > 0 ? [...prev, ...added] : prev
+      })
+      setNextCursor(page.next_cursor)
     } catch {
-      if (page === 0) { setSearchError('Search failed. Please try again.'); setResults([]) }
-      setHasMore(false)
+      if (request !== searchRequest.current) return
+      if (!cursor) { setSearchError('Search failed. Please try again.'); setResults([]) }
+      setNextCursor(null)
     } finally {
-      setSearching(false)
-      setLoadingMore(false)
+      if (request === searchRequest.current) {
+        setSearching(false)
+        setLoadingMore(false)
+      }
     }
   }, [])
 
   // Keep scroll state ref always current so the handler never reads stale closures
-  scrollStateRef.current = { hasMore, loadingMore, page: searchPage, query }
+  scrollStateRef.current = { nextCursor, loadingMore, query }
 
   // Scroll listener — infinite load + back-to-top visibility
   useEffect(() => {
@@ -185,136 +174,129 @@ export default function BooksPage() {
       setShowBackToTop(window.scrollY > 400)
 
       if (view !== 'search') return
-      const { hasMore, loadingMore, page, query } = scrollStateRef.current
-      if (!hasMore || loadingMore) return
+      const { nextCursor, loadingMore, query } = scrollStateRef.current
+      if (!nextCursor || loadingMore) return
       const distanceFromBottom =
         document.documentElement.scrollHeight - window.scrollY - window.innerHeight
       if (distanceFromBottom < 400) {
         scrollStateRef.current.loadingMore = true // immediate guard against double-fire
-        const nextPage = page + 1
-        setSearchPage(nextPage)
-        search(query, nextPage)
+        search(query, nextCursor)
       }
     }
 
-    // Check immediately — content may not fill the screen on first load
+    // Check after every page too: with junk results dropped, one may not fill the screen
     const t = setTimeout(handleScroll, 100)
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => {
       clearTimeout(t)
       window.removeEventListener('scroll', handleScroll)
     }
-  }, [view, search])
+  }, [view, search, results])
+
+  // Drops the pending and in-flight searches, whose cursor belongs to the previous query
+  const cancelSearch = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    searchRequest.current++
+    setSearching(false)
+    setLoadingMore(false)
+    setNextCursor(null)
+    setSearchError('')
+  }
 
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
+    cancelSearch()
     setQuery(val)
-    setSearchError('')
-    setSearchPage(0)
-    setHasMore(false)
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => search(val, 0), 400)
+    debounceRef.current = setTimeout(() => search(val), 400)
   }
 
   const clearQuery = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
+    cancelSearch()
     setQuery('')
     setResults([])
-    setSearchError('')
-    setSearchPage(0)
-    setHasMore(false)
     searchInputRef.current?.focus()
   }
 
   const goToSearch = () => setView('search')
   const backFromSearch = () => {
+    cancelSearch()
     setView('shelf')
     setQuery('')
     setResults([])
-    setSearchError('')
-    setSearchPage(0)
-    setHasMore(false)
   }
 
-  const loadLikeAndShelf = (bookId: number) => {
+  const loadLikeAndShelf = (bookId: number, request: number) => {
+    // Failures are ignored: the pills keep their default state and still work
     invokeFunction<LikeStatusResponse>('like?book_id=' + bookId, { method: 'GET' })
       .then(({ data, error }) => {
-        if (!error && data) setLiked(data.liked)
+        if (request === detailRequest.current && !error && data) setLiked(data.liked)
       }).catch(() => {})
     invokeFunction<ShelfSingleResponse>('shelf?book_id=' + bookId, { method: 'GET' })
       .then(({ data, error }) => {
-        if (!error && data) setShelf(data.shelf)
+        if (request === detailRequest.current && !error && data) setShelf(data.shelf)
       }).catch(() => {})
   }
 
-  const handleSelect = (book: Book) => {
-    if (book.external_google_id && book.external_google_id === selectedBook?.external_google_id) return
+  const loadDetail = async (ref: BookRef) => {
+    const request = ++detailRequest.current
+    setLoadingDetail(true)
+    setDetailError('')
+    if (ref.book_id != null) loadLikeAndShelf(ref.book_id, request)
+    try {
+      const loaded = await loadBookDetail(ref)
+      const bookId = loaded.book.id ?? null
+      if (ref.book_id == null) {
+        // Now in the library: opening it again needs no import
+        const key = bookRefKey(ref)
+        setResults(prev => prev.map(r => bookRefKey(r) === key ? { ...r, book_id: bookId } : r))
+      }
+      if (request !== detailRequest.current) return
+      setDetail(loaded)
+      // A merged book comes back under another ID, so use this one from here on
+      setSelectedBook(loaded.book)
+      if (ref.book_id == null && bookId != null) loadLikeAndShelf(bookId, request)
+    } catch {
+      if (request === detailRequest.current) setDetailError('Could not load this book. Please try again.')
+    } finally {
+      if (request === detailRequest.current) setLoadingDetail(false)
+    }
+  }
 
-    setSelectedBook(book)
-    setVolumeInfo(null)
-    setAuthorInfo(null)
+  /** Opens the panel with what the list already knows about the book, then loads the rest. */
+  const openBook = (ref: BookRef, preview: Book) => {
+    if (selectedRef && bookRefKey(ref) === bookRefKey(selectedRef)) return
+    setSelectedRef(ref)
+    setSelectedBook(preview)
+    setDetail(null)
     setAuthorPhotoFailed(false)
-    setAuthorBooks([])
+    setBioExpanded(false)
     setLiked(false)
     setShelf(null)
-
-    const id = book.external_google_id
-    if (id) activeId.current = id
-
-    const primaryAuthor = book.author?.split(/\s*(?:,|&| and )\s*/i)[0].trim()
-    setLoadingDetail(!!id)
-    setLoadingAuthor(!!primaryAuthor)
-
-    if (id || primaryAuthor) {
-      const params = new URLSearchParams()
-      if (id) params.set('external_google_id', id)
-      if (primaryAuthor) params.set('author', primaryAuthor)
-
-      invokeFunction<BookEnrichmentResponse>(`book-enrichment?${params}`, { method: 'GET' })
-        .then(({ data, error }) => {
-          if (id && activeId.current !== id) return
-          if (!error && data) {
-            setVolumeInfo(data.volumeInfo)
-            setAuthorInfo(data.authorInfo)
-            setAuthorBooks(data.authorBooks)
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (id && activeId.current !== id) return
-          setLoadingDetail(false)
-          setLoadingAuthor(false)
-        })
-    }
-
-    // Already in the library: registering it again could create a second copy
-    if (book.id) {
-      loadLikeAndShelf(book.id)
-      return
-    }
-
-    invokeFunction<BookRegistrationResponse>('book', {
-      method: 'POST',
-      body: {
-        title:              book.title,
-        author:             book.author,
-        year:               book.year,
-        isbn:               book.isbn,
-        image_url:          book.image_url,
-        external_google_id: book.external_google_id,
-        edition:            book.edition,
-        page_count:         book.page_count,
-      },
-    }).then(({ data, error }) => {
-      if (!error) {
-        const saved = data?.book
-        if (saved) {
-          setSelectedBook(saved)
-          if (saved.id) loadLikeAndShelf(saved.id)
-        }
-      }
-    }).catch(() => {})
+    loadDetail(ref)
   }
+
+  const openShelvedBook = (book: Book) =>
+    openBook({ book_id: book.id ?? null, hardcover_book_id: null, google_volume_id: null }, book)
+
+  const openSearchResult = (result: BookSearchResult) =>
+    openBook(result, {
+      id: result.book_id,
+      title: result.title,
+      subtitle: result.subtitle,
+      author: result.authors.join(', '),
+      year: result.release_year,
+      page_count: result.pages,
+      image_url: result.cover_url,
+    })
+
+  const openTopBook = (topBook: AuthorTopBook, author: string) =>
+    openBook(topBook, {
+      id: topBook.book_id,
+      title: topBook.title,
+      author,
+      year: topBook.release_year,
+      image_url: topBook.cover_url,
+    })
 
   const handleToggleLike = () => {
     if (!selectedBook?.id) return
@@ -384,7 +366,11 @@ export default function BooksPage() {
     }
   }
 
-  const closeDetail = () => setSelectedBook(null)
+  const closeDetail = () => {
+    detailRequest.current++
+    setSelectedBook(null)
+    setSelectedRef(null)
+  }
 
   // Drive the global mobile top bar while the detail overlay is open
   useEffect(() => {
@@ -398,26 +384,25 @@ export default function BooksPage() {
   }, [selectedBook, view])
 
   // ── Derived display values ─────────────────────────────────────────────────
-  const vi          = volumeInfo
-  const coverUrl    = bestCoverUrl(vi?.imageLinks, selectedBook?.image_url ?? undefined)
-  const title       = selectedBook?.title ?? ''
-  const subtitle    = vi?.subtitle
-  const authors     = vi?.authors.join(', ') ?? selectedBook?.author ?? ''
-  const year        = extractYear(vi?.publishedDate, selectedBook?.year ?? undefined)
-  const pages       = (vi?.pageCount ?? selectedBook?.page_count)?.toLocaleString()
-  const publisher   = vi?.publisher
-  const isbn        = preferredIsbn(vi?.industryIdentifiers) ?? selectedBook?.isbn
-  const language    = displayLanguage(vi?.language)
-  const edition     = selectedBook?.edition
-  const description = vi?.description ? stripHtml(vi.description) : undefined
-  const categories  = (vi?.categories ?? []).slice(0, 5)
+  const title        = selectedBook?.title ?? ''
+  const subtitle     = selectedBook?.subtitle
+  const year         = selectedBook?.year?.toString()
+  const pages        = selectedBook?.page_count?.toLocaleString()
+  const description  = selectedBook?.description
+  const edition      = detail?.default_edition
+  const publisher    = edition?.publisher
+  const isbn         = edition?.isbn_13 ?? edition?.isbn_10 ?? selectedBook?.isbn
+  const genres       = (detail?.genres ?? []).slice(0, 5)
+  const hardcoverUrl = detail?.hardcover_url
+  const author       = detail?.authors[0]
+  const authorName   = author?.name ?? selectedBook?.author.split(',')[0] ?? ''
+  const topBooks     = author?.top_books ?? []
+  // A name alone would only repeat the line under the title
+  const hasAuthorInfo = !!(author?.description || author?.bio || author?.image_url)
 
   const metaItems = [year, pages && `${pages} pages`, publisher].filter((v): v is string => !!v)
 
-  const selectedEntry = shelvedBooks.find(e =>
-    (selectedBook?.id != null && e.book.id === selectedBook.id) ||
-    (!!selectedBook?.external_google_id && e.book.external_google_id === selectedBook.external_google_id)
-  )
+  const selectedEntry = shelvedBooks.find(e => selectedBook?.id != null && e.book.id === selectedBook.id)
   const kluvsBadgeLabel = selectedEntry?.source === 'session'
     ? (shelf === 'currently_reading' ? 'Reading with Kluvs' : shelf === 'read' ? 'Read with Kluvs' : null)
     : null
@@ -427,8 +412,8 @@ export default function BooksPage() {
     { label: 'Pages',     value: pages },
     { label: 'Publisher', value: publisher },
     { label: 'ISBN',      value: isbn, mono: true as const },
-    { label: 'Language',  value: language },
-    { label: 'Edition',   value: edition },
+    { label: 'Language',  value: displayLanguage(edition?.language) },
+    { label: 'Edition',   value: selectedBook?.edition },
   ].filter(m => m.value)
 
   const hasShelvedBooks = shelvedBooks.length > 0
@@ -477,6 +462,7 @@ export default function BooksPage() {
               type="text"
               value={query}
               onChange={handleQueryChange}
+              maxLength={MAX_QUERY_LENGTH}
               placeholder="Search by title or author…"
               className="t-body-m w-full bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-input px-4 py-2.5 pr-10 text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors"
               aria-label="Search for a book"
@@ -535,13 +521,7 @@ export default function BooksPage() {
                 {SHELF_SECTIONS.map(({ value, label }) => {
                   const entries = shelvedBooks.filter(e => e.shelf === value)
                   if (!entries.length) return null
-                  const sessionBookKeys = new Set(
-                    entries.filter(e => e.source === 'session').map(e => e.book.id ?? e.book.external_google_id)
-                  )
-                  const badgeFor = (book: Book) =>
-                    sessionBookKeys.has(book.id ?? book.external_google_id)
-                      ? { label: value === 'currently_reading' ? 'Reading with Kluvs' : 'Read with Kluvs' }
-                      : undefined
+                  const kluvsBadge = { label: value === 'currently_reading' ? 'Reading with Kluvs' : 'Read with Kluvs' }
                   return (
                     <div key={value}>
                       <div className="flex items-baseline gap-2 mb-4">
@@ -550,7 +530,18 @@ export default function BooksPage() {
                         </span>
                         <span className="t-fine-print text-[var(--color-text-meta)] tabular-nums">{entries.length}</span>
                       </div>
-                      <BookGrid books={entries.map(e => e.book)} onSelect={handleSelect} badgeFor={badgeFor} />
+                      <BookGrid>
+                        {entries.map(({ book, source }) => (
+                          <BookCard
+                            key={book.id}
+                            title={book.title}
+                            year={book.year}
+                            imageUrl={book.image_url}
+                            onClick={() => openShelvedBook(book)}
+                            badge={source === 'session' ? kluvsBadge : undefined}
+                          />
+                        ))}
+                      </BookGrid>
                     </div>
                   )
                 })}
@@ -587,7 +578,18 @@ export default function BooksPage() {
 
             {results.length > 0 && (
               <>
-                <BookGrid books={results} search onSelect={handleSelect} />
+                <BookGrid search>
+                  {results.map(result => (
+                    <BookCard
+                      key={bookRefKey(result)}
+                      title={result.title}
+                      year={result.release_year}
+                      author={result.authors.join(', ')}
+                      imageUrl={result.cover_url}
+                      onClick={() => openSearchResult(result)}
+                    />
+                  ))}
+                </BookGrid>
                 {loadingMore && <div className="mt-5"><GridShimmer search count={PAGE_SIZE} /></div>}
               </>
             )}
@@ -625,46 +627,47 @@ export default function BooksPage() {
             {/* Panel body */}
             <div className="px-5 lg:px-12 pb-12 pt-5 lg:pt-2">
 
-              <CoverSlot
-                imageUrl={coverUrl}
-                alt={title}
-                label="cover"
-                shadow
-                className="w-[120px] sm:w-[148px] aspect-[2/3] mb-[18px]"
-              />
+              <div className="flex items-start gap-4 sm:gap-6 mb-5">
+                <CoverSlot
+                  imageUrl={selectedBook.image_url}
+                  alt={title}
+                  shadow
+                  className="w-[120px] sm:w-[148px] aspect-[2/3]"
+                />
 
-              <h2 className="t-title-l t-feature text-[var(--color-text-primary)] text-pretty mb-1.5 sm:t-headline-s">
-                {title}
-              </h2>
+                <div className="flex-1 min-w-0">
+                  <h2 className="t-title-l t-feature text-[var(--color-text-primary)] text-pretty break-words mb-1.5 sm:t-headline-s">
+                    {title}
+                  </h2>
 
-              {subtitle && (
-                <p className="t-title-s text-[var(--color-text-secondary)] mb-1.5">
-                  {subtitle}
-                </p>
-              )}
+                  {subtitle && (
+                    <p className="t-title-s text-[var(--color-text-secondary)] mb-1.5">
+                      {subtitle}
+                    </p>
+                  )}
 
-              <p className="t-body-m text-[var(--color-text-secondary)] mb-4">
-                {loadingDetail && !vi?.authors
-                  ? <Shimmer className="h-4 w-40 inline-block" />
-                  : [authors, ...metaItems].filter(Boolean).join(' · ')
-                }
-              </p>
+                  <p className="t-body-m text-[var(--color-text-secondary)] mb-4">
+                    {[selectedBook.author, ...metaItems].filter(Boolean).join(' · ')}
+                  </p>
 
-              {/* Categories */}
-              {loadingDetail && categories.length === 0 ? (
-                <div className="flex gap-2 mb-4">
-                  <Shimmer className="h-6 w-20 rounded-full" />
-                  <Shimmer className="h-6 w-16 rounded-full" />
+                  {/* Genres. Hardcover's terms ask for the credit wherever theirs are shown. */}
+                  {loadingDetail ? (
+                    <div className="flex gap-2">
+                      <Shimmer className="h-6 w-20 rounded-full" />
+                      <Shimmer className="h-6 w-16 rounded-full" />
+                    </div>
+                  ) : (genres.length > 0 || hardcoverUrl) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {genres.map(genre => (
+                        <span key={genre} className="t-fine-print px-[11px] py-[5px] rounded-full border border-[var(--color-divider)] text-[var(--color-text-secondary)] max-w-full truncate">
+                          {genre}
+                        </span>
+                      ))}
+                      {hardcoverUrl && <HardcoverCredit url={hardcoverUrl} />}
+                    </div>
+                  )}
                 </div>
-              ) : categories.length > 0 && (
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {categories.map(c => (
-                    <span key={c} className="t-fine-print px-[11px] py-[5px] rounded-full border border-[var(--color-divider)] text-[var(--color-text-secondary)] whitespace-nowrap">
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              )}
+              </div>
 
               {/* Pill row */}
               <div className="flex items-center gap-2.5 mb-7">
@@ -675,6 +678,9 @@ export default function BooksPage() {
 
               <hr className="border-[var(--color-divider)] mb-6" />
 
+              {detailError && selectedRef ? (
+                <ErrorState message={detailError} isNoConnection={!isOnline} onRetry={() => loadDetail(selectedRef)} compact inline />
+              ) : (<>
               {/* About */}
               <section className="mb-6">
                 <span className="t-eyebrow block text-[var(--color-text-secondary)] mb-3">
@@ -731,14 +737,14 @@ export default function BooksPage() {
               )}
 
               {/* About the Author */}
-              {(loadingAuthor || authorInfo) && (
+              {(loadingDetail || hasAuthorInfo) && (
                 <>
                   <hr className="border-[var(--color-divider)] mb-6" />
                   <section className="mb-6">
                     <span className="t-eyebrow block text-[var(--color-text-secondary)] mb-[14px]">
                       About the Author
                     </span>
-                    {loadingAuthor && !authorInfo ? (
+                    {loadingDetail ? (
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center gap-3">
                           <Shimmer className="h-12 w-12 rounded-full shrink-0" />
@@ -748,34 +754,37 @@ export default function BooksPage() {
                         <Shimmer className="h-3.5 w-5/6" />
                         <Shimmer className="h-3.5 w-4/6" />
                       </div>
-                    ) : authorInfo && (
+                    ) : author && (
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center gap-3">
-                          {authorInfo.imageUrl && !authorPhotoFailed && (
+                          {author.image_url && !authorPhotoFailed && (
                             <img
-                              src={authorInfo.imageUrl}
-                              alt={authorInfo.name}
+                              src={author.image_url}
+                              alt={author.name}
                               className="h-12 w-12 rounded-full object-cover shrink-0"
                               onError={() => setAuthorPhotoFailed(true)}
                             />
                           )}
                           <div className="min-w-0">
-                            {authorInfo.name && (
-                              <p className="t-title-m text-[var(--color-text-primary)]">
-                                {authorInfo.name}
-                              </p>
-                            )}
-                            {authorInfo.description && (
+                            <p className="t-title-m text-[var(--color-text-primary)]">
+                              {author.name}
+                            </p>
+                            {author.description && (
                               <span className="t-eyebrow block text-[var(--color-text-secondary)] mt-1">
-                                {authorInfo.description}
+                                {author.description}
                               </span>
                             )}
                           </div>
                         </div>
-                        {authorInfo.extract && (
-                          <p className="t-body-m leading-[1.7] text-[var(--color-text-primary)]">
-                            {authorInfo.extract}
-                          </p>
+                        {author.bio && (
+                          <div>
+                            <ClampedText
+                              text={author.bio}
+                              expanded={bioExpanded}
+                              onExpand={() => setBioExpanded(true)}
+                              className="leading-[1.7]"
+                            />
+                          </div>
                         )}
                       </div>
                     )}
@@ -784,15 +793,15 @@ export default function BooksPage() {
               )}
 
               {/* More by this author */}
-              {(loadingAuthor || authorBooks.length > 0) && (
+              {(loadingDetail || topBooks.length > 0) && (
                 <>
                   <hr className="border-[var(--color-divider)] mb-6" />
                   <section>
                     <span className="t-eyebrow block text-[var(--color-text-secondary)] mb-4">
-                      More by {selectedBook?.author?.split(/\s*(?:,|&| and )\s*/i)[0]}
+                      More by {authorName}
                     </span>
                     <div className="flex gap-4 overflow-x-auto pb-2 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {loadingAuthor && authorBooks.length === 0
+                      {loadingDetail
                         ? Array.from({ length: 4 }).map((_, i) => (
                             <div key={i} className="flex flex-col gap-2 shrink-0 w-[80px]">
                               <Shimmer className="w-[80px] h-[116px] rounded-sm" />
@@ -800,34 +809,22 @@ export default function BooksPage() {
                               <Shimmer className="h-3 w-1/2" />
                             </div>
                           ))
-                        : authorBooks.map(authorBook => {
-                            const coverUrl = authorBook.imageUrl ?? undefined
-                            const year = extractYear(authorBook.publishedDate)
-                            // isbn and page_count aren't in AuthorBook — the detail view
-                            // fetches them via book-enrichment when this book is opened.
-                            const book: Book = {
-                              title: authorBook.title,
-                              author: authorBook.authors.join(', '),
-                              year: year ? parseInt(year) : undefined,
-                              image_url: coverUrl,
-                              external_google_id: authorBook.externalGoogleId,
-                            }
-                            return (
-                              <BookCard
-                                key={authorBook.externalGoogleId}
-                                title={authorBook.title}
-                                year={year}
-                                imageUrl={coverUrl}
-                                onClick={() => handleSelect(book)}
-                                compact
-                              />
-                            )
-                          })
+                        : topBooks.map(topBook => (
+                            <BookCard
+                              key={bookRefKey(topBook)}
+                              title={topBook.title}
+                              year={topBook.release_year}
+                              imageUrl={topBook.cover_url}
+                              onClick={() => openTopBook(topBook, authorName)}
+                              compact
+                            />
+                          ))
                       }
                     </div>
                   </section>
                 </>
               )}
+              </>)}
 
             </div>
           </div>

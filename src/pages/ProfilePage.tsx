@@ -12,6 +12,7 @@ import DeleteAccountModal from '../components/modals/DeleteAccountModal'
 import ReadingLogModal from '../components/modals/ReadingLogModal'
 import KebabMenu from '../components/ui/KebabMenu'
 import RoleEyebrow from '../components/ui/RoleEyebrow'
+import CoverSlot from '../components/ui/CoverSlot'
 import EmptyState from '../components/ui/EmptyState'
 import { isPast, parseScheduledAt } from '../utils/dates'
 import Icon from '../components/ui/Icon'
@@ -35,39 +36,6 @@ function formatNextDate(scheduledAt: string): string {
 // Hairline follows the theme's divider role (dark: card-2, light: divider)
 const HAIRLINE = 'var(--color-divider)'
 const COPPER = 'var(--color-primary)'
-const MUTED = 'var(--color-text-meta)'
-
-// ─── CoverSlot ────────────────────────────────────────────────────────────────
-
-function CoverSlot({ url, w, h }: { url?: string | null; w: number; h: number }) {
-  const [failed, setFailed] = useState(false)
-  const showPlaceholder = !url || failed
-  return (
-    <div
-      style={{
-        width: w, height: h, borderRadius: 2, flexShrink: 0, overflow: 'hidden',
-        boxShadow: '0 3px 8px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.02)',
-        background: showPlaceholder
-          ? 'repeating-linear-gradient(135deg, var(--color-bg-elevated) 0, var(--color-bg-elevated) 5px, var(--color-divider) 5px, var(--color-divider) 10px)'
-          : undefined,
-        position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-      }}
-    >
-      {!showPlaceholder && (
-        <img
-          src={url!} alt=""
-          onError={() => setFailed(true)}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-        />
-      )}
-      {showPlaceholder && (
-        <span className="t-eyebrow" style={{ color: MUTED,
-          paddingBottom: 6, opacity: 0.7, position: 'relative', zIndex: 1,
-        }}>cover</span>
-      )}
-    </div>
-  )
-}
 
 // ─── ShelfRow ─────────────────────────────────────────────────────────────────
 
@@ -83,11 +51,11 @@ function ShelfRow({ title, author, coverUrl, clubName, nextDate, progress, book,
     <div className="flex gap-[22px]">
       {/* Mobile cover (44×60) */}
       <div className="md:hidden shrink-0">
-        <CoverSlot url={coverUrl} w={44} h={60} />
+        <CoverSlot imageUrl={coverUrl} width={44} height={60} alt="" shadow />
       </div>
       {/* Desktop cover (52×72) */}
       <div className="hidden md:block shrink-0">
-        <CoverSlot url={coverUrl} w={52} h={72} />
+        <CoverSlot imageUrl={coverUrl} width={52} height={72} alt="" shadow />
       </div>
 
       <div className="flex-1 min-w-0">

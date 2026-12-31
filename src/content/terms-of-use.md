@@ -1,6 +1,6 @@
 # Terms of Use
 
-**Effective Date:** November 8, 2026.
+**Effective Date:** December 30, 2026.
 
 Welcome to Kluvs! These Terms of Use ("Terms") govern your access to and use of the Kluvs Android and iOS mobile applications, website and web app, and Discord companion bot (collectively, the "Service"). The Service is operated by Ivan Garza ("we," "us," or "our").
 
@@ -36,7 +36,7 @@ Kluvs provides features for tracking reading progress and participation within a
 
 ## 5. Third-Party Services and Content
 
-**5.1 Integrations:** The Service relies on third-party platforms, including Discord (for community integration), Supabase (for data hosting and authentication), Google Books (for book metadata and imagery), OpenAI (for AI book summaries), Vercel (for web hosting), and Sentry (for diagnostic reporting). 
+**5.1 Integrations:** The Service relies on third-party platforms, including Discord (for community integration), Supabase (for data hosting and authentication), Hardcover and Google Books (for book metadata and imagery), OpenAI (for AI book summaries), Vercel (for web hosting), and Sentry (for diagnostic reporting). 
 
 **5.2 Disclaimer:** We do not control these third-party services and are not responsible for their availability, uptime, or the accuracy of the data they provide (such as book metadata). Your use of these third-party services is governed by their respective terms and policies.
 
