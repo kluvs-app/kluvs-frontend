@@ -66,10 +66,13 @@ export default function EditProfileModal({
       setInlineError(null)
 
       let newAvatarPath = member.avatar_path
+      const previousAvatar = member.avatar_path ? getAvatarUrl(member.avatar_path) : null
 
       if (avatarFile) {
         const ext = avatarFile.name.split('.').pop() ?? 'jpg'
-        const path = `avatars/${member.user_id ?? member.id}.${ext}`
+        // The backend only accepts paths under the member's own ID. A new name per
+        // upload also keeps browsers from showing the cached previous picture.
+        const path = `${member.id}/${Date.now()}.${ext}`
         const { error: uploadError } = await supabase.storage
           .from('member-avatars')
           .upload(path, avatarFile, { upsert: true, contentType: avatarFile.type })
@@ -87,6 +90,11 @@ export default function EditProfileModal({
 
       const { error } = await invokeFunction<MemberUpdateResponse>('member', { method: 'PUT', body })
       if (error) throw error
+
+      // Best effort: the profile is already saved, so a failed cleanup isn't an error.
+      if (avatarFile && previousAvatar) {
+        await supabase.storage.from('member-avatars').remove([previousAvatar]).catch(() => {})
+      }
 
       onClose()
       onProfileUpdated()
