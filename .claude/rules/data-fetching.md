@@ -10,7 +10,7 @@ paths:
 
 ## invokeFunction
 - Every Edge Function call goes through `invokeFunction<T>(path, options)` from `src/supabase.ts`.
-- `T` is always a spec response type imported from `src/types` (for example `invokeFunction<BookSearchResponse>(…)`). Don't call it untyped, and don't guess shapes with unions.
+- `T` is always a spec response type imported from `src/types` (for example `invokeFunction<BookSearchPage>(…)`). Don't call it untyped, and don't guess shapes with unions.
 - Use `supabase.*` directly only for things `invokeFunction` doesn't cover: auth (`supabase.auth.*`, e.g. `linkIdentity`, `signInWithOAuth`) and avatar storage uploads.
 - `invokeFunction` handles three things, so callers don't:
   - it refreshes the session before each call

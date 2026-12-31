@@ -26,6 +26,7 @@ export type IconName =
   | 'ic_external_link'
   | 'ic_forward'
   | 'ic_help'
+  | 'ic_info'
   | 'ic_iphone'
   | 'ic_join'
   | 'ic_like'
