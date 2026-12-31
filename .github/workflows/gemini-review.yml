@@ -55,7 +55,12 @@ jobs:
               "model": { "maxSessionTurns": 50 },
               "context": { "fileName": ["CLAUDE.md"] },
               "tools": {
-                "core": ["activate_skill", "read_file", "grep_search", "glob", "list_directory"]
+                "core": [
+                  "activate_skill", "read_file", "grep_search", "glob", "list_directory",
+                  "mcp_github_pull_request_read",
+                  "mcp_github_pull_request_review_write",
+                  "mcp_github_add_comment_to_pending_review"
+                ]
               },
               "mcpServers": {
                 "github": {
