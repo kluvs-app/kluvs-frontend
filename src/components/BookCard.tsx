@@ -15,7 +15,6 @@ export default function BookCard({ title, year, author, imageUrl, onClick, compa
       <CoverSlot
         imageUrl={imageUrl}
         alt={title}
-        label="cover"
         shadow
         className={`${compact ? 'w-[80px] h-[116px]' : 'w-full aspect-[2/3]'} group-hover:opacity-80 transition-opacity`}
       >

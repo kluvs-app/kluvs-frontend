@@ -32,29 +32,37 @@ describe('CoverSlot', () => {
     })
   })
 
-  describe('Placeholder rendering', () => {
-    it('renders placeholder pattern when no image provided', () => {
-      const { container } = render(
-        <CoverSlot width={128} height={192} alt="Book cover" />
-      )
-      const slot = container.querySelector('[style*="background"]')
-      expect(slot || container.firstChild).toBeInTheDocument()
+  describe('No-cover board', () => {
+    const slot = (container: HTMLElement) => container.firstChild as HTMLElement
+
+    it('shows without an image, with no label', () => {
+      const { container } = render(<CoverSlot />)
+      expect(slot(container)).toHaveClass('kluvs-no-cover')
+      expect(slot(container)).toBeEmptyDOMElement()
     })
 
-    it('renders slot container', () => {
-      const { container } = render(
-        <CoverSlot width={80} height={120} alt="Book cover" />
-      )
-      const slot = container.firstChild
-      expect(slot).toBeInTheDocument()
-    })
-  })
+    it('shows while the image loads, then goes away', () => {
+      const { container } = render(<CoverSlot imageUrl="https://example.com/cover.jpg" />)
+      expect(slot(container)).toHaveClass('kluvs-no-cover')
+      expect(screen.getByAltText('Book cover')).toHaveClass('opacity-0')
 
-  describe('Broken images', () => {
-    it('shows the placeholder, then tries again when the URL changes', () => {
-      const { rerender } = render(<CoverSlot imageUrl="https://example.com/broken.gif" />)
+      fireEvent.load(screen.getByAltText('Book cover'))
+      expect(slot(container)).not.toHaveClass('kluvs-no-cover')
+      expect(screen.getByAltText('Book cover')).not.toHaveClass('opacity-0')
+    })
+
+    it('comes back while another image loads', () => {
+      const { container, rerender } = render(<CoverSlot imageUrl="https://example.com/a.jpg" />)
+      fireEvent.load(screen.getByAltText('Book cover'))
+      rerender(<CoverSlot imageUrl="https://example.com/b.jpg" />)
+      expect(slot(container)).toHaveClass('kluvs-no-cover')
+    })
+
+    it('replaces a broken image, and a new URL gets its own try', () => {
+      const { container, rerender } = render(<CoverSlot imageUrl="https://example.com/broken.gif" />)
       fireEvent.error(screen.getByAltText('Book cover'))
       expect(screen.queryByAltText('Book cover')).not.toBeInTheDocument()
+      expect(slot(container)).toHaveClass('kluvs-no-cover')
 
       rerender(<CoverSlot imageUrl="https://example.com/cover.jpg" />)
       expect(screen.getByAltText('Book cover')).toHaveAttribute('src', 'https://example.com/cover.jpg')

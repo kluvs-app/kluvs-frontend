@@ -627,7 +627,6 @@ export default function BooksPage() {
               <CoverSlot
                 imageUrl={selectedBook.image_url}
                 alt={title}
-                label="cover"
                 shadow
                 className="w-[120px] sm:w-[148px] aspect-[2/3] mb-[18px]"
               />
