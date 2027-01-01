@@ -40,7 +40,7 @@ export default function ClubLayout() {
   useEffect(() => {
     // Fire-and-forget cold-start pings: the response (a 400 for missing params) is never read.
     invokeFunction<unknown>('session', { method: 'GET' }).catch(() => {})
-    invokeFunction<unknown>('book', { method: 'GET' }).catch(() => {})
+    invokeFunction<unknown>('book-search', { method: 'GET' }).catch(() => {})
   }, [])
 
   const fetchClub = useCallback(async (clubId: string) => {

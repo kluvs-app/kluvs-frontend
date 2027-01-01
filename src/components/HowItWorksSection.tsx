@@ -177,7 +177,7 @@ export default function HowItWorksSection() {
                 </div>
                 <div>
                   <div className="t-fine-print" style={{ color: 'var(--color-text-primary)' }}>Animal Farm</div>
-                  <div className="t-fine-print mt-px" style={{ color: 'var(--color-text-meta)' }}>via Google Books</div>
+                  <div className="t-fine-print mt-px" style={{ color: 'var(--color-text-meta)' }}>via Hardcover</div>
                 </div>
               </div>
             </div>

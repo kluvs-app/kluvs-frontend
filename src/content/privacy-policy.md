@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Effective Date:** November 8, 2026.
+**Effective Date:** December 30, 2026.
 
 Welcome to Kluvs! This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our website and web app, our Android and iOS mobile applications, and our Discord companion bot (collectively, the "Service"). Discord is optional: you can use Kluvs without connecting a Discord account.
 
@@ -38,7 +38,7 @@ To ensure the stability and performance of our applications, we automatically co
 We use the data we collect for the following purposes:
 * **To Provide the Service:** To synchronize your reading sessions, book clubs, and member profiles seamlessly between our mobile apps and Discord servers.
 * **To Manage Communities:** To enforce roles (e.g., owner, admin) within clubs and associate specific reading sessions and discussions with the correct Discord channels.
-* **To Fetch Book Metadata:** We use the Google Books API to look up book details (titles, authors, cover images, page counts, and ISBNs) using external search data.
+* **To Fetch Book Metadata:** We use the Hardcover and Google Books APIs to look up book details (titles, authors, cover images, page counts, and ISBNs) using external search data.
 * **To Generate AI Book Summaries:** When you use the `/book_summary` command, we send the book's title and author to OpenAI to generate a summary.
 * **To Improve App Stability:** We analyze crash reports and diagnostic data to identify bugs, fix errors, and improve the overall performance of the Service.
 
@@ -48,6 +48,7 @@ We rely on trusted third-party services to power Kluvs. We share necessary data 
 * **Supabase:** We use Supabase as our Backend-as-a-Service to manage database hosting, real-time data syncing, user authentication, and avatar image storage.
 * **Discord:** We utilize Discord's API to run our companion bot and sync book clubs to specific servers and channels.
 * **Apple:** We use Sign in with Apple as a login option. Apple authenticates you and shares the name and email address (or private relay address) you choose to share with us.
+* **Hardcover:** We fetch and store book and author details, including cover images and author photos, from the Hardcover API.
 * **Google Books:** We fetch and cache book cover URLs and metadata from the Google Books API.
 * **OpenAI:** We use OpenAI to generate AI book summaries (the `/book_summary` command). Only the book information needed to produce the summary is sent.
 * **Vercel:** We use Vercel to host our website and web app. Vercel may process technical request data, such as IP addresses, to deliver the site.

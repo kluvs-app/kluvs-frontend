@@ -236,6 +236,129 @@ describe('EditClubModal', () => {
     })
   })
 
+  // ─── Discord link in the request ──────────────────────────────────────────────
+
+  describe('Discord link in the request', () => {
+    const otherGuild = { id: 'server-2', name: 'Another Server', channels: [{ id: 'ch-3', name: 'reading' }] }
+    const thirdGuild = { id: 'server-3', name: 'Third Server', channels: [] }
+    const clubNoChannel = { ...mockClub, discord_channel: null }
+    const unlinkedClub = { ...mockClub, server_id: null, discord_channel: null }
+
+    const respondWithGuilds = (response: unknown) =>
+      mockSupabase.functions.invoke.mockImplementation((path: string) =>
+        path.startsWith('discord-guilds') ? response : Promise.resolve({ data: {}, error: null }))
+    const guildsLoaded = (...guilds: unknown[]) => respondWithGuilds(Promise.resolve({ data: guilds, error: null }))
+
+    const save = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(mockOnClubUpdated).toHaveBeenCalled())
+      return mockSupabase.functions.invoke.mock.calls.find(([path]: [string]) => path === 'club')[1].body
+    }
+    const renameAndSave = async () => {
+      const nameInput = screen.getByPlaceholderText('e.g., Fantasy Book Club')
+      await userEvent.clear(nameInput)
+      await userEvent.type(nameInput, 'Renamed')
+      return save()
+    }
+    const renamed = { id: mockClub.id, name: 'Renamed', founded_date: mockClub.founded_date }
+
+    it('leaves the link out of a rename when the servers fail to load', async () => {
+      respondWithGuilds(Promise.resolve({ data: null, error: new Error('upstream_error') }))
+      render(<EditClubModal {...defaultProps} />)
+      expect(await screen.findByText("Couldn't load your Discord servers.")).toBeInTheDocument()
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('leaves the link out of a rename while the servers are loading', async () => {
+      respondWithGuilds(new Promise(() => {}))
+      render(<EditClubModal {...defaultProps} />)
+      expect(screen.getByText('Loading servers…')).toBeInTheDocument()
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('leaves the link out of a rename by a member without Discord', async () => {
+      mockUseAuth.mockReturnValue({ member: mockRegularMember })
+      render(<EditClubModal {...defaultProps} />)
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('leaves the link out of a rename when the club has a server but no channel', async () => {
+      guildsLoaded(...mockGuilds, otherGuild)
+      render(<EditClubModal {...defaultProps} club={clubNoChannel} />)
+      expect(await screen.findByLabelText('Server')).toHaveValue('server-1')
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it.each([
+      ['one server', [otherGuild]],
+      ['several servers', [otherGuild, thirdGuild]],
+    ])("shows the current server and leaves the link out of a rename when it isn't among %s", async (_, guilds) => {
+      guildsLoaded(...guilds)
+      render(<EditClubModal {...defaultProps} />)
+      expect(await screen.findByLabelText('Server')).toHaveDisplayValue('Current server (not in your list)')
+      expect(screen.queryByLabelText(/Channel/)).not.toBeInTheDocument()
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('does not link an unlinked club to the only server by itself', async () => {
+      guildsLoaded(otherGuild)
+      render(<EditClubModal {...defaultProps} club={unlinkedClub} />)
+      expect(await screen.findByLabelText('Server')).toHaveDisplayValue('No server')
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('links an unlinked club to the chosen server and channel', async () => {
+      guildsLoaded(otherGuild)
+      render(<EditClubModal {...defaultProps} club={unlinkedClub} />)
+      await userEvent.selectOptions(await screen.findByLabelText('Server'), 'server-2')
+      await userEvent.selectOptions(screen.getByLabelText(/Channel/), 'ch-3')
+      expect(screen.queryByLabelText('I understand')).not.toBeInTheDocument()
+      expect(await save()).toMatchObject({ server_id: 'server-2', discord_channel: 'ch-3' })
+    })
+
+    it('sends the server along with a changed channel', async () => {
+      render(<EditClubModal {...defaultProps} />)
+      await userEvent.selectOptions(await screen.findByLabelText(/Channel/), 'ch-2')
+      await userEvent.click(screen.getByLabelText('I understand'))
+      expect(await save()).toMatchObject({ server_id: 'server-1', discord_channel: 'ch-2' })
+    })
+
+    it('warns before removing the server of a club without a channel', async () => {
+      guildsLoaded(...mockGuilds, otherGuild)
+      render(<EditClubModal {...defaultProps} club={clubNoChannel} />)
+      await userEvent.selectOptions(await screen.findByLabelText('Server'), '')
+      expect(screen.getByText(/disconnecting this club from Discord/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+      await userEvent.click(screen.getByLabelText('I understand'))
+      expect(await save()).toMatchObject({ server_id: null, discord_channel: null })
+    })
+
+    it('warns before moving a club without a channel to another server', async () => {
+      guildsLoaded(...mockGuilds, otherGuild)
+      render(<EditClubModal {...defaultProps} club={clubNoChannel} />)
+      await userEvent.selectOptions(await screen.findByLabelText('Server'), 'server-2')
+      expect(screen.getByText(/moving this club to a different Discord server/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    })
+
+    it('restores the channel when the original server is picked again', async () => {
+      guildsLoaded(...mockGuilds, otherGuild)
+      render(<EditClubModal {...defaultProps} />)
+      await userEvent.selectOptions(await screen.findByLabelText('Server'), 'server-2')
+      await userEvent.selectOptions(screen.getByLabelText('Server'), 'server-1')
+      expect(screen.getByLabelText(/Channel/)).toHaveValue('book-club')
+      expect(screen.queryByLabelText('I understand')).not.toBeInTheDocument()
+      expect(await renameAndSave()).toEqual(renamed)
+    })
+
+    it('keeps the channel when relinking a club that lost only its server', async () => {
+      guildsLoaded(...mockGuilds)
+      render(<EditClubModal {...defaultProps} club={{ ...mockClub, server_id: null }} />)
+      await userEvent.selectOptions(await screen.findByLabelText('Server'), 'server-1')
+      expect(await save()).toMatchObject({ server_id: 'server-1', discord_channel: 'book-club' })
+    })
+  })
+
   // ─── Delete club ──────────────────────────────────────────────────────────────
 
   describe('Delete club', () => {

@@ -5,7 +5,6 @@ interface BookCoverProps {
   title?: string
   size?: 'sm' | 'md' | 'lg'
   className?: string
-  label?: string
   shadow?: boolean
 }
 
@@ -20,7 +19,6 @@ export default function BookCover({
   title = 'Book cover',
   size = 'md',
   className,
-  label,
   shadow,
 }: BookCoverProps) {
   const { width, height } = SIZES[size]
@@ -32,7 +30,6 @@ export default function BookCover({
       height={height}
       alt={title}
       className={className}
-      label={label}
       shadow={shadow}
     />
   )

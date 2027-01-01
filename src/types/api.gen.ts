@@ -116,7 +116,7 @@ export interface paths {
         get: operations["getSessions"];
         /**
          * Update Session
-         * @description Update session details. A user caller must be an owner or admin of the club; a plain member may only send `session_members` for themselves. Editing the book is bot only, because books are shared by every club.
+         * @description Update session details. A user caller must be an owner or admin of the club; a plain member may only send `session_members` for themselves. Editing the book (`book`, deprecated) is bot only. When the book is shared, or linked to Hardcover or Google Books, the session gets its own new book with the patched fields: other clubs' sessions are unaffected, and progress already logged stays on the original book.
          */
         put: operations["updateSession"];
         /**
@@ -146,21 +146,168 @@ export interface paths {
         /**
          * Search or retrieve books
          * @description Three modes:
-         *     - `?q=...` — Search Google Books API by query string
-         *     - `?isbn=...` — Look up a book by ISBN via Google Books API
+         *     - `?q=...` — Deprecated: use `GET /book-search`. Search Google Books API by query string
+         *     - `?isbn=...` — Deprecated: use `GET /book-search`. Look up a book by ISBN via Google Books API
          *     - `?id=...` — Get a locally registered book by its DB ID
          */
         get: operations["getBooks"];
         put?: never;
         /**
          * Register a book
-         * @description Register a book in the local database (typically after the client selects it from
+         * @deprecated
+         * @description Deprecated: use `POST /book-import`.
+         *
+         *     Register a book in the local database (typically after the client selects it from
          *     a Google Books search). If `external_google_id` is provided and already exists,
          *     returns the existing record with `created: false` (idempotent).
          *     For a new `external_google_id`, the server fetches the book's details from Google Books
          *     and ignores the other fields in the request.
          */
         post: operations["registerBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search for books
+         * @description Searches for works on Hardcover (default) or Google Books. When Hardcover is unavailable, results come from Google Books in the same shape, with `source: google`. Nothing is saved; add a result to the library with `POST /book-import`. Any authenticated caller (bot or user).
+         */
+        get: operations["searchBooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a book to the library
+         * @description Saves a work from Hardcover or Google Books, with its default editions only (default cover, physical, audio and ebook). Idempotent: a work that is already in the library is returned as is. All or nothing: a 503 means nothing changed. Any authenticated caller (bot or user).
+         */
+        post: operations["importBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a book with its authors and default editions
+         * @description Returns a book (work) from the Kluvs library with its authors and default editions. The ID of a book that was merged into another is accepted and returns the surviving book. List all of its editions with `GET /book-edition`. Any authenticated caller (bot or user).
+         */
+        get: operations["getBookDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-edition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a book's editions
+         * @description Returns a page of the book's editions, most-read first. They are listed live from Hardcover and nothing is saved, so `id` is null for an edition that is not saved in Kluvs. A book that is not linked to Hardcover lists its saved editions. Any authenticated caller (bot or user).
+         */
+        get: operations["listBookEditions"];
+        put?: never;
+        /**
+         * Save an edition
+         * @description Saves the edition a member picked, so it can be used as the `edition_id` of a reading progress entry. Idempotent: an edition that is already saved is returned as is. `id` is always set in the response. Any authenticated caller (bot or user).
+         */
+        post: operations["createBookEdition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a hosted book cover
+         * @description Redirects to the hosted copy of a cover image. Public: no authentication required, so the URL can be used directly as an image source. Clients use the cover URLs returned by other operations as they are and don't build `u` and `sig` themselves.
+         */
+        get: operations["getBookCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a book to Hardcover
+         * @description Links a book in the library to a Hardcover book. Linking it again to the same Hardcover book returns it as is. An existing link is never silently replaced: a conflicting one returns 409. All or nothing: on any error, nothing changed. Bot (service role) callers only.
+         */
+        post: operations["linkBook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/book-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge two books
+         * @description Merges a duplicate book into another and returns the surviving book. The merged-away ID keeps resolving to the survivor. Bot (service role) callers only.
+         */
+        post: operations["mergeBooks"];
         delete?: never;
         options?: never;
         head?: never;
@@ -483,8 +630,9 @@ export interface paths {
          *     type's field.
          *
          *     When `progress_type` is `page`, `percent_complete` is computed
-         *     automatically from `current_page` and the book's `page_count` (and
-         *     cannot be set directly). When `progress_type` is `percent`,
+         *     automatically from `current_page` and the edition's `pages`, falling back to the
+         *     book's `page_count` (and cannot be set directly). If both are missing,
+         *     it is null. When `progress_type` is `percent`,
          *     `current_page` cannot be set.
          */
         put: operations["updateReadingProgress"];
@@ -533,7 +681,10 @@ export interface paths {
         };
         /**
          * Book & Author Enrichment Proxy
-         * @description Proxies Google Books volume lookup, Google Knowledge Graph author search, and Wikipedia author summary through a single endpoint. Always returns 200 — each top-level field independently degrades to null/[] on upstream failure, mirroring the silent-degradation UX of the web client this replaces. At least one of external_google_id or author is required.
+         * @deprecated
+         * @description Deprecated: use `GET /book-detail`.
+         *
+         *     Proxies Google Books volume lookup, Google Knowledge Graph author search, and Wikipedia author summary through a single endpoint. Always returns 200 — each top-level field independently degrades to null/[] on upstream failure, mirroring the silent-degradation UX of the web client this replaces. At least one of external_google_id or author is required.
          */
         get: operations["getBookEnrichment"];
         put?: never;
@@ -729,21 +880,36 @@ export interface components {
             /** @description Local DB id. Absent/null for Google Books search results that have not been registered yet. */
             id?: number | null;
             title: string;
+            subtitle?: string | null;
             author: string;
             edition?: string | null;
             year?: number | null;
             isbn?: string | null;
+            /** @description Number of pages. When the book is linked to Hardcover, the pages of its default physical edition. */
             page_count?: number | null;
-            /** @description Cover image URL (HTTPS) */
+            /** @description URL (HTTPS) of the hosted cover image */
             image_url?: string | null;
-            /** @description Google Books volume ID for deduplication */
+            /**
+             * @deprecated
+             * @description Deprecated: use `hardcover_book_id`, or `google_volume_id` on BookEdition. Google Books volume ID for deduplication
+             */
             external_google_id?: string | null;
+            /** @description Hardcover book ID. Null when the book is not linked to Hardcover. */
+            hardcover_book_id?: number | null;
+            /** @description Plain text, without HTML or Markdown */
+            description?: string | null;
+            /** @description Kluvs ID of the book's default edition */
+            default_edition_id?: number | null;
         };
         BookIndustryIdentifier: {
             /** @enum {string} */
             type: "ISBN_10" | "ISBN_13" | "ISSN" | "OTHER";
             identifier: string;
         };
+        /**
+         * @deprecated
+         * @description Deprecated: use BookDetail (from `GET /book-detail`).
+         */
         BookVolumeInfo: {
             title: string;
             subtitle: string | null;
@@ -773,6 +939,10 @@ export interface components {
             /** @description Wikipedia summary extract, falling back to Knowledge Graph detailed description */
             extract: string | null;
         };
+        /**
+         * @deprecated
+         * @description Deprecated: use AuthorTopBook (`top_books` in `GET /book-detail`).
+         */
         AuthorBook: {
             externalGoogleId: string;
             title: string;
@@ -784,6 +954,119 @@ export interface components {
             volumeInfo: components["schemas"]["BookVolumeInfo"] | null;
             authorInfo: components["schemas"]["AuthorInfo"] | null;
             authorBooks: components["schemas"]["AuthorBook"][];
+        };
+        /** @description One edition of a book (work): a specific paperback, audiobook, ebook, etc. */
+        BookEdition: {
+            /** @description Kluvs edition ID. Null when the edition is listed live from Hardcover and not saved in Kluvs; save it with `POST /book-edition` to get an ID. */
+            id: number | null;
+            /** @description Kluvs ID of the book (work) this is an edition of */
+            book_id: number;
+            /** @description Hardcover edition ID */
+            hardcover_edition_id: number | null;
+            /** @description Google Books volume ID */
+            google_volume_id: string | null;
+            title: string | null;
+            /** @enum {string} */
+            format: "physical" | "audio" | "ebook" | "unknown";
+            /**
+             * @description More specific format, as given by the source
+             * @example Mass Market Paperback
+             */
+            format_detail: string | null;
+            pages: number | null;
+            /** @description Audiobook length in seconds */
+            audio_seconds: number | null;
+            isbn_13: string | null;
+            isbn_10: string | null;
+            /** @description Amazon product ID */
+            asin: string | null;
+            publisher: string | null;
+            /** Format: date */
+            release_date: string | null;
+            /** @description Language code, e.g. `en`: ISO 639-1, or ISO 639-2 when the language has no two-letter code */
+            language: string | null;
+            /** @description Cover image URL */
+            cover_url: string | null;
+        };
+        BookEditionPage: {
+            /** @description This page's editions, most-read first */
+            editions: components["schemas"]["BookEdition"][];
+            /** @description Pass as `cursor` to get the next page; null when this is the last page */
+            next_cursor: string | null;
+        };
+        /** @description A work found by GET /book-search. It may not be in the Kluvs library yet. */
+        BookSearchResult: {
+            /**
+             * @description Where this result comes from
+             * @enum {string}
+             */
+            source: "hardcover" | "google";
+            /** @description Kluvs book ID. Set when the work is already in the Kluvs library, null otherwise. */
+            book_id: number | null;
+            /** @description Hardcover book ID, to send to `POST /book-import` */
+            hardcover_book_id: number | null;
+            /** @description Google Books volume ID, to send to `POST /book-import` */
+            google_volume_id: string | null;
+            title: string;
+            subtitle: string | null;
+            authors: string[];
+            release_year: number | null;
+            pages: number | null;
+            /** @description Cover image URL */
+            cover_url: string | null;
+        };
+        BookSearchPage: {
+            results: components["schemas"]["BookSearchResult"][];
+            /** @description Pass as `cursor` to get the next page; null when this is the last page */
+            next_cursor: string | null;
+        };
+        AuthorTopBook: {
+            /** @description Kluvs book ID. Null when the work is not in the Kluvs library. */
+            book_id: number | null;
+            /** @description Hardcover book ID, to send to `POST /book-import` */
+            hardcover_book_id: number | null;
+            /** @description Google Books volume ID. Set when the book comes from Google Books, to send to `POST /book-import`. */
+            google_volume_id: string | null;
+            title: string;
+            release_year: number | null;
+            /** @description Cover image URL */
+            cover_url: string | null;
+        };
+        AuthorDetail: {
+            name: string;
+            /** @description Short description, e.g. "American novelist" */
+            description: string | null;
+            bio: string | null;
+            /**
+             * @description Where `bio` comes from
+             * @enum {string|null}
+             */
+            bio_source: "hardcover" | "wikipedia" | "knowledge_graph" | null;
+            image_url: string | null;
+            born_year: number | null;
+            death_year: number | null;
+            wikipedia_url: string | null;
+            /** @description The author's top books, at most 10, without the requested book. They come from Google Books when the author is not known on Hardcover or Hardcover is unavailable. Empty when neither has any. */
+            top_books: components["schemas"]["AuthorTopBook"][];
+        };
+        /** @description A book (work) with its authors and default editions. */
+        BookDetail: {
+            book: components["schemas"]["Book"];
+            authors: components["schemas"]["AuthorDetail"][];
+            /** @description The book's genres, most relevant first; empty when it has none. They come from Hardcover when `hardcover_url` is set, and wherever they are shown Hardcover must then be credited with a link to it. Otherwise they come from Google Books. */
+            genres: string[];
+            /** @description The edition with ID `book.default_edition_id`, whatever its format; null when the book has none. A book that is only on Google Books has its publisher, ISBN and language here, since its format is often `unknown` and `default_editions` is then empty. */
+            default_edition: components["schemas"]["BookEdition"] | null;
+            /** @description The book's default edition in each format; null when it has none in that format */
+            default_editions: {
+                physical: components["schemas"]["BookEdition"] | null;
+                audio: components["schemas"]["BookEdition"] | null;
+                ebook: components["schemas"]["BookEdition"] | null;
+            };
+            /** @description Number of editions of the book */
+            editions_count: number;
+            /** @description The book's page on Hardcover */
+            hardcover_url: string | null;
         };
         Discussion: {
             /** Format: uuid */
@@ -824,7 +1107,10 @@ export interface components {
             /** @enum {string} */
             progress_type: "page" | "percent";
             current_page: number | null;
-            /** Format: float */
+            /**
+             * Format: float
+             * @description For page-based entries, computed from `current_page` and the edition's `pages`, falling back to the book's `page_count`; null when both are missing.
+             */
             percent_complete: number | null;
             /** @enum {string} */
             status: "in_progress" | "completed";
@@ -835,6 +1121,10 @@ export interface components {
             /** Format: date-time */
             completed_at: string | null;
             book: components["schemas"]["BookSummary"] | null;
+            /** @description The edition the member is reading. Null when they haven't picked one. */
+            edition_id: number | null;
+            /** @description The edition the member is reading. Null when they haven't picked one. */
+            edition: components["schemas"]["BookEdition"] | null;
         };
         ClubInvite: {
             /** Format: uuid */
@@ -1206,7 +1496,10 @@ export interface components {
             /** @description Number of clubs still associated with this server */
             clubs_count?: number;
         };
-        /** @description Deprecated. Inline book object. Use book_id instead. */
+        /**
+         * @deprecated
+         * @description Deprecated: use `book_id`, with a book added through `POST /book-import`. Inline book object.
+         */
         SessionInlineBookInput: {
             title: string;
             author: string;
@@ -1233,7 +1526,7 @@ export interface components {
             replaces_session_id?: string;
             /** @description The ID of the club hosting this session. */
             club_id: string;
-            /** @description Preferred. The local DB ID of a pre-registered book (from POST /book). */
+            /** @description Preferred. The local DB ID of a pre-registered book (from POST /book-import). */
             book_id?: number;
             /**
              * Format: date
@@ -1254,7 +1547,10 @@ export interface components {
             message: string;
             session: components["schemas"]["Session"];
         };
-        /** @description Fields to update on the associated book. The book is shared by every club, so only the bot may send this. */
+        /**
+         * @deprecated
+         * @description Deprecated: use `POST /book-import` to add the right book, and `book_id` on `POST /session` to use it. Fields to update on the associated book. Only the bot may send this. When the book is shared, or linked to Hardcover or Google Books, the session gets its own new book with the patched fields: other clubs' sessions are unaffected, and progress already logged stays on the original book.
+         */
         SessionBookPatchInput: {
             title?: string;
             author?: string;
@@ -1385,6 +1681,39 @@ export interface components {
             /** @description False if an existing book (matched by external_google_id) was returned instead of created. */
             created: boolean;
             message: string;
+        };
+        /** @description Exactly one of `hardcover_book_id` and `google_volume_id` must be sent; sending both or neither returns 400. */
+        BookImportRequest: {
+            /** @description Hardcover book ID. Send this or `google_volume_id`, not both. */
+            hardcover_book_id?: number;
+            /** @description Google Books volume ID. Send this or `hardcover_book_id`, not both. */
+            google_volume_id?: string;
+        };
+        BookEditionCreateRequest: {
+            /** @description Kluvs book ID */
+            book_id: number;
+            /** @description Hardcover edition ID. Must be an edition of that book on Hardcover. */
+            hardcover_edition_id: number;
+        };
+        BookLinkRequest: {
+            /** @description Kluvs book ID */
+            book_id: number;
+            /** @description Hardcover book ID to link it to */
+            hardcover_book_id: number;
+        };
+        /** @description Custom error shape (not the standard Error schema) */
+        BookLinkConflict: {
+            /** @example false */
+            success: boolean;
+            error: string;
+            /** @description Kluvs ID of the other work that Hardcover book is already linked to. Null when the conflict is that this work is linked to a different Hardcover book. */
+            linked_book_id: number | null;
+        };
+        BookMergeRequest: {
+            /** @description Kluvs ID of the book to merge away */
+            from_book_id: number;
+            /** @description Kluvs ID of the book that survives */
+            into_book_id: number;
         };
         DiscussionCreateRequest: {
             session_id: string;
@@ -1607,6 +1936,8 @@ export interface components {
              * @description Required if progress_type is 'percent', 0-100
              */
             percent_complete?: number;
+            /** @description Optional edition the member is reading. Must be a saved edition of the entry's book, otherwise 400. Page-based percent uses the edition's `pages`, falling back to the book's `page_count`; if both are missing it is null. */
+            edition_id?: number | null;
         };
         ProgressUpdateRequest: {
             /** Format: uuid */
@@ -1622,6 +1953,8 @@ export interface components {
             percent_complete?: number;
             /** @enum {string} */
             status?: "in_progress" | "completed";
+            /** @description The edition the member is reading. Omit it to keep the current edition; null clears it. Must be a saved edition of the entry's book, otherwise 400. Page-based percent uses the edition's `pages`, falling back to the book's `page_count`; if both are missing it is null. */
+            edition_id?: number | null;
         };
         ProgressDeleteResponse: {
             success: boolean;
@@ -1815,6 +2148,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     createClub: {
@@ -1856,6 +2198,15 @@ export interface operations {
             /** @description Server not found (if server_id provided), or owner member not found (bot caller) */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -2479,9 +2830,15 @@ export interface operations {
     getBooks: {
         parameters: {
             query?: {
-                /** @description Search query (min 2 chars) */
+                /**
+                 * @deprecated
+                 * @description Deprecated: use `GET /book-search`. Search query (min 2 chars)
+                 */
                 q?: string;
-                /** @description ISBN to look up */
+                /**
+                 * @deprecated
+                 * @description Deprecated: use `GET /book-search`. ISBN to look up
+                 */
                 isbn?: string;
                 /** @description Local DB book ID */
                 id?: number;
@@ -2524,6 +2881,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Internal error or missing API key */
             500: {
                 headers: {
@@ -2562,7 +2928,550 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Database error, or Google Books could not be reached */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchBooks: {
+        parameters: {
+            query: {
+                /** @description Search query, 1–200 characters after trimming */
+                q: string;
+                /** @description Where to search (default hardcover) */
+                source?: "hardcover" | "google";
+                /** @description Max results per page (default 10, max 25) */
+                limit?: number;
+                /** @description Opaque cursor from a previous response's `next_cursor`. Omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of search results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookSearchPage"];
+                };
+            };
+            /** @description Missing or invalid q (empty, or longer than 200 characters after trimming), source, limit or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    importBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookImportRequest"];
+            };
+        };
+        responses: {
+            /** @description The work was already in the library */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetail"];
+                };
+            };
+            /** @description Work created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetail"];
+                };
+            };
+            /** @description Both or neither of hardcover_book_id and google_volume_id were sent, or the ID is invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source has no book with that ID */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source is unavailable; nothing changed */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getBookDetail: {
+        parameters: {
+            query: {
+                /** @description Kluvs book ID */
+                id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The book's details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetail"];
+                };
+            };
+            /** @description Missing or invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Book not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listBookEditions: {
+        parameters: {
+            query: {
+                /** @description Kluvs book ID */
+                book_id: number;
+                /** @description Filter to editions in a specific format */
+                format?: "physical" | "audio" | "ebook" | "unknown";
+                /** @description Only editions in this language, as a code in the same format as `BookEdition.language`, e.g. `en` */
+                language?: string;
+                /** @description Max editions per page (default 25, max 100) */
+                limit?: number;
+                /** @description Opaque cursor from a previous response's `next_cursor`. Omit for the first page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the book's editions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookEditionPage"];
+                };
+            };
+            /** @description Missing or invalid book_id, or invalid format, language, limit or cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Book not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hardcover is unavailable */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createBookEdition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookEditionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description The edition was already saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookEdition"];
+                };
+            };
+            /** @description Edition saved */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookEdition"];
+                };
+            };
+            /** @description Missing or invalid book_id or hardcover_edition_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Book not found, or the edition does not belong to that book on Hardcover */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hardcover is unavailable; nothing was saved */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getBookCover: {
+        parameters: {
+            query: {
+                /** @description URL of the source image */
+                u: string;
+                /** @description Signature of `u`, issued by the server */
+                sig: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the hosted image */
+            302: {
+                headers: {
+                    /** @description URL of the hosted image */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing u or sig, or the image's host is not allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad signature */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The image is no longer available. Clients show their placeholder, as for any image that doesn't load */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The source image could not be fetched */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    linkBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Book linked, or already linked to that Hardcover book */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookDetail"];
+                };
+            };
+            /** @description Missing or invalid book_id or hardcover_book_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description User callers not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The book does not exist in Kluvs, or the Hardcover book does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description That Hardcover book is linked to another work (`linked_book_id` is that work), or this work is linked to a different Hardcover book (`linked_book_id` is null) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookLinkConflict"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Hardcover is unavailable; nothing changed */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mergeBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description Books merged; returns the surviving book */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Book"];
+                };
+            };
+            /** @description Missing or invalid from_book_id or into_book_id, or both are the same */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid auth token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description User callers not permitted */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description One of the books was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -3832,7 +4741,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReadingProgress"];
                 };
             };
-            /** @description Missing or invalid fields */
+            /** @description Missing or invalid fields, or edition_id is not a saved edition of the entry's book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3891,7 +4800,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReadingProgress"];
                 };
             };
-            /** @description Missing or invalid fields, or progress_type/value mismatch */
+            /** @description Missing or invalid fields, progress_type/value mismatch, or edition_id is not a saved edition of the book */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4027,6 +4936,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing DISCORD_BOT_TOKEN env var, or Discord API error. */
             500: {
                 headers: {
@@ -4076,6 +4994,15 @@ export interface operations {
             /** @description Method not allowed. */
             405: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;

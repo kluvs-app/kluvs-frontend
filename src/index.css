@@ -89,15 +89,15 @@ input[type="time"]::-webkit-calendar-picker-indicator {
   }
 }
 
-.kluvs-read-ribbon {
-  background: var(--color-primary);
-  clip-path: polygon(18% 0, 82% 0, 82% 50%, 100% 75%, 82% 100%, 18% 100%, 0% 75%, 18% 50%);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+/* No cover, or one still loading (design-system/docs/book-cover.md) */
+.kluvs-no-cover {
+  background-image: url("/illustrations/no-cover-light.png");
+  background-position: center;
+  background-size: cover;
 }
-/* Scaled to ~15-20% of the matching book-cover width, acting as a proportional bookmark */
-.kluvs-read-ribbon--sm { width: 12px; height: 21px; right: 6px; }  /* For 56x84 cover */
-.kluvs-read-ribbon--md { width: 16px; height: 28px; right: 8px; }  /* For 80x120 cover */
-.kluvs-read-ribbon--lg { width: 24px; height: 42px; right: 12px; } /* For 128x192 cover */
+.dark .kluvs-no-cover {
+  background-image: url("/illustrations/no-cover-dark.png");
+}
 
 
 /* ─── Typography families (design-system/docs/typography.md, tokens.json v2.11.0) ──

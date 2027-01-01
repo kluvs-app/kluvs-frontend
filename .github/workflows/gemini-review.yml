@@ -1,0 +1,24 @@
+name: Gemini Review
+
+# On demand only: comment `/gemini-review` on a PR, optionally followed by what to focus on.
+# The review itself lives in kluvs-app/.github, shared by every repo.
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  review:
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/gemini-review') &&
+      github.event.comment.user.login == 'ivangarzab'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: kluvs-app/.github/.github/workflows/gemini-review.yml@main
+    with:
+      pr_number: ${{ github.event.issue.number }}
+      instructions: ${{ github.event.comment.body }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

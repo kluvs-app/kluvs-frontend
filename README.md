@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/kluvs-app/kluvs-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/kluvs-app/kluvs-frontend/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/kluvs-app/kluvs-frontend/branch/main/graph/badge.svg)](https://codecov.io/gh/kluvs-app/kluvs-frontend)
+[![Vercel](https://img.shields.io/github/deployments/kluvs-app/kluvs-frontend/Production?logo=vercel&label=vercel)](https://app.kluvs.com)
 
 The Kluvs web client, built with React and TypeScript. One bundle serves two surfaces, chosen by hostname:
 - **the app** (`app.kluvs.com`): manage book clubs, reading sessions, discussions, members and your bookshelf.

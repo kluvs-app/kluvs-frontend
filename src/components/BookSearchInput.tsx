@@ -1,25 +1,37 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { invokeFunction } from '../supabase'
-import type { Book, BookRegistrationResponse, BookSearchResponse } from '../types'
+import { bookErrorMessage, bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
+import type { Book, BookSearchResult } from '../types'
 import KluvsSpinner from './KluvsSpinner'
+import CoverSlot from './ui/CoverSlot'
 import Icon from './ui/Icon'
 
+const PAGE_SIZE = 10
+
 interface BookSearchInputProps {
-  onSelect: (bookId: number, book: Book) => void
+  /** Called with the picked book's Kluvs ID, and with null when the pick is cleared. */
+  onSelect: (bookId: number | null) => void
   initialBook?: Book | null
   disabled?: boolean
 }
 
 export default function BookSearchInput({ onSelect, initialBook, disabled }: BookSearchInputProps) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<Book[]>([])
+  const [results, setResults] = useState<BookSearchResult[]>([])
   const [searching, setSearching] = useState(false)
-  const [registering, setRegistering] = useState(false)
-  const [selectedBook, setSelectedBook] = useState<Book | null>(initialBook ?? null)
+  const [importing, setImporting] = useState(false)
+  const [selectedBook, setSelectedBook] = useState<Pick<Book, 'title' | 'author' | 'image_url'> | null>(initialBook ?? null)
   const [showDropdown, setShowDropdown] = useState(false)
   const [searchError, setSearchError] = useState('')
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  // Only the latest search may update the results
+  const searchRequest = useRef(0)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -33,25 +45,26 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
   }, [])
 
   const search = useCallback(async (q: string) => {
+    const request = ++searchRequest.current
     if (!q.trim()) {
       setResults([])
       setShowDropdown(false)
+      setSearching(false)
       return
     }
     setSearching(true)
     setSearchError('')
     try {
-      const { data, error } = await invokeFunction<BookSearchResponse>(`book?q=${encodeURIComponent(q.trim())}`, {
-        method: 'GET',
-      })
-      if (error) throw error
-      setResults(data?.books ?? [])
+      const page = await searchBooks(q, PAGE_SIZE)
+      if (request !== searchRequest.current) return
+      setResults(page.results)
       setShowDropdown(true)
-    } catch {
-      setSearchError('Search failed. Please try again.')
+    } catch (err: unknown) {
+      if (request !== searchRequest.current) return
+      setSearchError(bookErrorMessage(err, 'Search failed. Please try again.'))
       setResults([])
     } finally {
-      setSearching(false)
+      if (request === searchRequest.current) setSearching(false)
     }
   }, [])
 
@@ -63,42 +76,33 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
     debounceRef.current = setTimeout(() => search(val), 400)
   }
 
-  const handleSelect = async (book: Book) => {
+  const handleSelect = async (result: BookSearchResult) => {
     setShowDropdown(false)
     setQuery('')
     setSearchError('')
     // Show the book immediately so the UI responds right away
-    setSelectedBook(book)
-    setRegistering(true)
+    setSelectedBook({ title: result.title, author: result.authors.join(', '), image_url: result.cover_url })
+    if (result.book_id != null) {
+      onSelect(result.book_id)
+      return
+    }
+
+    setImporting(true)
     try {
-      const { data, error } = await invokeFunction<BookRegistrationResponse>('book', {
-        method: 'POST',
-        body: {
-          title: book.title,
-          author: book.author,
-          year: book.year,
-          isbn: book.isbn,
-          image_url: book.image_url,
-          external_google_id: book.external_google_id,
-          edition: book.edition,
-          page_count: book.page_count,
-        },
-      })
-      if (error) throw error
-      const finalBook = data?.book ?? book
-      if (finalBook.id == null) throw new Error('Registered book has no id')
-      setSelectedBook(finalBook)
-      onSelect(finalBook.id, finalBook)
-    } catch {
-      // If the book already has an id (came pre-registered), still use it
-      if (book.id != null) {
-        onSelect(book.id, book)
-      } else {
-        setSelectedBook(null)
-        setSearchError('Failed to register book. Please try again.')
-      }
+      const { book } = await loadBookDetail(result)
+      // The modal was closed meanwhile: don't pick a book the user can't see
+      if (!mounted.current) return
+      if (book.id == null) throw new Error('Imported book has no id')
+      const bookId = book.id
+      // Now in the library: picking it again needs no import
+      setResults(prev => prev.map(r => r === result ? { ...r, book_id: bookId } : r))
+      setSelectedBook(book)
+      onSelect(bookId)
+    } catch (err: unknown) {
+      setSelectedBook(null)
+      setSearchError(bookErrorMessage(err, 'Could not add this book. Please try again.'))
     } finally {
-      setRegistering(false)
+      setImporting(false)
     }
   }
 
@@ -106,21 +110,16 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
     setSelectedBook(null)
     setQuery('')
     setResults([])
+    onSelect(null)
   }
 
-  const isDisabled = disabled || registering
+  const isDisabled = disabled || importing
 
   return (
     <div ref={containerRef} className="relative">
       {selectedBook ? (
         <div className="flex items-center gap-3 bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-input px-4 py-3">
-          {selectedBook.image_url && (
-            <img
-              src={selectedBook.image_url}
-              alt={selectedBook.title}
-              className="h-12 w-8 object-cover rounded flex-shrink-0"
-            />
-          )}
+          <CoverSlot imageUrl={selectedBook.image_url} width={32} height={48} alt={selectedBook.title} />
           <div className="flex-1 min-w-0">
             <p className="t-label text-[var(--color-text-primary)] truncate">{selectedBook.title}</p>
             <p className="t-body-m text-[var(--color-text-secondary)] truncate">{selectedBook.author}</p>
@@ -143,6 +142,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
             value={query}
             onChange={handleQueryChange}
             onFocus={() => results.length > 0 && setShowDropdown(true)}
+            maxLength={MAX_QUERY_LENGTH}
             placeholder="Search by title or author..."
             className="t-body-m w-full bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-input px-4 py-[9px] text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors pr-10"
             disabled={isDisabled}
@@ -151,7 +151,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
             aria-expanded={showDropdown}
           />
           <div className="absolute right-3 top-1/2 -translate-y-1/2 text-primary">
-            {searching || registering ? (
+            {searching || importing ? (
               <KluvsSpinner size={16} aria-label="Searching" />
             ) : (
               <Icon name="ic_search" size={16} />
@@ -170,8 +170,8 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
           role="listbox"
           aria-label="Book search results"
         >
-          {results.map((book, i) => (
-            <li key={book.external_google_id ?? i}>
+          {results.map(book => (
+            <li key={bookRefKey(book)}>
               <button
                 type="button"
                 onClick={() => handleSelect(book)}
@@ -179,22 +179,12 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
                 role="option"
                 aria-selected={false}
               >
-                {book.image_url ? (
-                  <img
-                    src={book.image_url}
-                    alt={book.title}
-                    className="h-12 w-8 object-cover rounded flex-shrink-0"
-                  />
-                ) : (
-                  <div className="h-12 w-8 bg-[var(--color-bg-elevated)] rounded flex-shrink-0 flex items-center justify-center">
-                    <Icon name="ic_book" size={16} className="text-[var(--color-text-secondary)]" />
-                  </div>
-                )}
+                <CoverSlot imageUrl={book.cover_url} width={32} height={48} alt={book.title} />
                 <div className="flex-1 min-w-0">
                   <p className="t-label text-[var(--color-text-primary)] truncate">{book.title}</p>
-                  <p className="t-body-m text-[var(--color-text-secondary)] truncate">{book.author}</p>
-                  {book.year && (
-                    <p className="t-fine-print text-[var(--color-text-secondary)]">{book.year}</p>
+                  <p className="t-body-m text-[var(--color-text-secondary)] truncate">{book.authors.join(', ')}</p>
+                  {book.release_year && (
+                    <p className="t-fine-print text-[var(--color-text-secondary)]">{book.release_year}</p>
                   )}
                 </div>
               </button>

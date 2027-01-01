@@ -77,7 +77,13 @@ describe('TermsOfUse', () => {
 
     it('should display a contact email', () => {
       renderTermsOfUse()
-      expect(screen.getByText(/kluvs\.app@gmail\.com/i)).toBeInTheDocument()
+      expect(screen.getAllByText(/kluvs\.app@gmail\.com/i).length).toBeGreaterThan(0)
+    })
+
+    it('should say how to request the removal of an image', () => {
+      renderTermsOfUse()
+      const section = screen.getByText(/Copyright Requests/i).closest('p')
+      expect(section).toHaveTextContent(/want it removed, email us at kluvs\.app@gmail\.com/i)
     })
   })
 

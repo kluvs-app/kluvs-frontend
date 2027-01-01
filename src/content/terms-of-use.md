@@ -1,6 +1,6 @@
 # Terms of Use
 
-**Effective Date:** November 8, 2026.
+**Effective Date:** January 1, 2027.
 
 Welcome to Kluvs! These Terms of Use ("Terms") govern your access to and use of the Kluvs Android and iOS mobile applications, website and web app, and Discord companion bot (collectively, the "Service"). The Service is operated by Ivan Garza ("we," "us," or "our").
 
@@ -36,7 +36,7 @@ Kluvs provides features for tracking reading progress and participation within a
 
 ## 5. Third-Party Services and Content
 
-**5.1 Integrations:** The Service relies on third-party platforms, including Discord (for community integration), Supabase (for data hosting and authentication), Google Books (for book metadata and imagery), OpenAI (for AI book summaries), Vercel (for web hosting), and Sentry (for diagnostic reporting). 
+**5.1 Integrations:** The Service relies on third-party platforms, including Discord (for community integration), Supabase (for data hosting and authentication), Hardcover and Google Books (for book metadata and imagery), OpenAI (for AI book summaries), Vercel (for web hosting), and Sentry (for diagnostic reporting). 
 
 **5.2 Disclaimer:** We do not control these third-party services and are not responsible for their availability, uptime, or the accuracy of the data they provide (such as book metadata). Your use of these third-party services is governed by their respective terms and policies.
 
@@ -45,6 +45,8 @@ Kluvs provides features for tracking reading progress and participation within a
 **6.1 Our Rights:** The Service, including its original code, features, functionality, and design, is owned by us and is protected by copyright, trademark, and other intellectual property laws. 
 
 **6.2 Your Content:** You retain your rights to any data or content you submit, post, or display on or through the Service. By providing content, you grant us a worldwide, non-exclusive, royalty-free license to use, reproduce, adapt, and display that content solely for the purpose of providing and improving the Service.
+
+**6.3 Copyright Requests:** Book covers and author photos shown in the Service may belong to others. If you own the rights to an image and want it removed, email us at [kluvs.app@gmail.com](mailto:kluvs.app@gmail.com) with a link to the image or the title of the book, and a statement that you own the rights or act for the owner. We will review your request and remove the image where appropriate.
 
 ## 7. Termination
 
