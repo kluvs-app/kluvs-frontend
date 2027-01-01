@@ -84,6 +84,20 @@ describe('BookSearchInput', () => {
       expect(screen.getByRole('img', { name: mockBook.title })).toHaveAttribute('src', 'https://example.com/cover.jpg')
     })
 
+    it('should replace covers that fail to load with the no-cover art', async () => {
+      mockInvoke.mockResolvedValue(searchResponse([{ ...hobbit, book_id: 7 }]))
+      const { container } = render(<BookSearchInput {...defaultProps} />)
+      await triggerSearch('hobbit')
+      fireEvent.error(screen.getByRole('img', { name: 'The Hobbit' }))
+      expect(screen.queryByRole('img', { name: 'The Hobbit' })).not.toBeInTheDocument()
+      expect(container.querySelector('.kluvs-no-cover')).toBeInTheDocument()
+
+      await act(async () => { fireEvent.click(screen.getByRole('option')) })
+      fireEvent.error(screen.getByRole('img', { name: 'The Hobbit' }))
+      expect(screen.queryByRole('img', { name: 'The Hobbit' })).not.toBeInTheDocument()
+      expect(container.querySelector('.kluvs-no-cover')).toBeInTheDocument()
+    })
+
     it('should hide clear button when disabled', () => {
       render(<BookSearchInput {...defaultProps} initialBook={mockBook} disabled />)
       expect(screen.queryByRole('button', { name: /clear book selection/i })).not.toBeInTheDocument()
