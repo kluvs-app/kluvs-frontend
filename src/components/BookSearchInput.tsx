@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
+import { bookErrorMessage, bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
 import type { Book, BookSearchResult } from '../types'
 import KluvsSpinner from './KluvsSpinner'
 import Icon from './ui/Icon'
@@ -58,9 +58,9 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
       if (request !== searchRequest.current) return
       setResults(page.results)
       setShowDropdown(true)
-    } catch {
+    } catch (err: unknown) {
       if (request !== searchRequest.current) return
-      setSearchError('Search failed. Please try again.')
+      setSearchError(bookErrorMessage(err, 'Search failed. Please try again.'))
       setResults([])
     } finally {
       if (request === searchRequest.current) setSearching(false)
@@ -97,9 +97,9 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
       setResults(prev => prev.map(r => r === result ? { ...r, book_id: bookId } : r))
       setSelectedBook(book)
       onSelect(bookId)
-    } catch {
+    } catch (err: unknown) {
       setSelectedBook(null)
-      setSearchError('Could not add this book. Please try again.')
+      setSearchError(bookErrorMessage(err, 'Could not add this book. Please try again.'))
     } finally {
       setImporting(false)
     }

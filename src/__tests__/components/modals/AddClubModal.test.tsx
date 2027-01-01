@@ -343,6 +343,20 @@ describe('AddClubModal', () => {
       expect(screen.getByText('Loading servers…')).toBeInTheDocument()
     })
 
+    it('should say when the servers could not be loaded, and still create the club', async () => {
+      mockSupabase.functions.invoke.mockImplementation((path: string) => Promise.resolve(
+        path.startsWith('discord-guilds')
+          ? { data: null, error: new Error('Too many requests, try again later') }
+          : { data: { id: 'test-uuid-123' }, error: null }
+      ))
+      render(<AddClubModal {...defaultProps} />)
+      expect(await screen.findByText("Couldn't load your Discord servers.")).toBeInTheDocument()
+
+      await userEvent.type(screen.getByPlaceholderText('e.g., Fantasy Book Club'), 'My Club')
+      await userEvent.click(screen.getByRole('button', { name: 'Create Club' }))
+      await waitFor(() => expect(mockOnClubCreated).toHaveBeenCalled())
+    })
+
     it('should show static server info for a single guild', async () => {
       render(<AddClubModal {...defaultProps} />)
       await waitFor(() => {

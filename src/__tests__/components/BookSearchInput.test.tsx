@@ -2,12 +2,23 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import BookSearchInput from '../../components/BookSearchInput'
 import { mockBook } from '../utils/mocks'
+import { FunctionError } from '../../supabase'
 import type { BookSearchResult } from '../../types'
 
 const mockInvoke = vi.fn()
-vi.mock('../../supabase', () => ({
-  invokeFunction: (...args: unknown[]) => mockInvoke(...args),
-}))
+vi.mock('../../supabase', () => {
+  class FunctionError extends Error {
+    readonly status: number
+    constructor(message: string, status: number) {
+      super(message)
+      this.status = status
+    }
+  }
+  return {
+    FunctionError,
+    invokeFunction: (...args: unknown[]) => mockInvoke(...args),
+  }
+})
 
 const hobbit: BookSearchResult = {
   source: 'hardcover',
@@ -128,6 +139,14 @@ describe('BookSearchInput', () => {
       expect(screen.getByText('Search failed. Please try again.')).toBeInTheDocument()
     })
 
+    it('should say when there were too many searches', async () => {
+      mockInvoke.mockResolvedValue({ data: null, error: new FunctionError('Too many requests, try again later', 429) })
+      render(<BookSearchInput {...defaultProps} />)
+
+      await triggerSearch('Tolkien')
+
+      expect(screen.getByText('Too many requests, try again later')).toBeInTheDocument()
+    })
   })
 
   describe('Book Selection', () => {
@@ -176,6 +195,13 @@ describe('BookSearchInput', () => {
       expect(screen.getByText('Could not add this book. Please try again.')).toBeInTheDocument()
       expect(screen.getByRole('textbox')).toBeInTheDocument()
       expect(defaultProps.onSelect).not.toHaveBeenCalled()
+    })
+
+    it('should say when there were too many imports', async () => {
+      await setupWithResults({ data: null, error: new FunctionError('Too many requests, try again later', 429) })
+      await pick('The Hobbit')
+
+      expect(screen.getByText('Too many requests, try again later')).toBeInTheDocument()
     })
 
     it('should leave nothing selected when the pick that replaces another fails', async () => {

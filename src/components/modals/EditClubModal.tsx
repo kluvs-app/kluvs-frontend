@@ -30,17 +30,20 @@ export default function EditClubModal({
   const [foundedDate, setFoundedDate] = useState('')
   const [guilds, setGuilds] = useState<DiscordGuild[]>([])
   const [guildsLoading, setGuildsLoading] = useState(false)
+  const [guildsError, setGuildsError] = useState(false)
   const [selectedServer, setSelectedServer] = useState('')
   const [selectedChannel, setSelectedChannel] = useState('')
-  const [originalChannel, setOriginalChannel] = useState('')
   const [discordAcknowledged, setDiscordAcknowledged] = useState(false)
+
+  const originalServer = club.server_id ?? ''
+  const originalChannel = club.discord_channel ?? ''
 
   useEffect(() => {
     if (isOpen) {
       setName(club.name)
       setFoundedDate(club.founded_date ?? '')
+      setSelectedServer(club.server_id ?? '')
       setSelectedChannel(club.discord_channel ?? '')
-      setOriginalChannel(club.discord_channel ?? '')
       setDiscordAcknowledged(false)
     }
   }, [isOpen, club])
@@ -50,25 +53,18 @@ export default function EditClubModal({
     let cancelled = false
     const fetchGuilds = async () => {
       setGuildsLoading(true)
+      setGuildsError(false)
+      setGuilds([])
       try {
         const { data, error } = await invokeFunction<DiscordGuild[]>(
           `discord-guilds?member_id=${encodeURIComponent(member.id)}`,
           { method: 'GET' }
         )
         if (cancelled) return
-        if (!error && Array.isArray(data)) {
-          setGuilds(data)
-          const currentChannel = club.discord_channel ?? ''
-          if (currentChannel) {
-            const matchingGuild = data.find(g =>
-              g.channels.some(ch => ch.id === currentChannel)
-            )
-            if (matchingGuild) setSelectedServer(matchingGuild.id)
-            else if (data.length === 1) setSelectedServer(data[0].id)
-          } else if (data.length === 1) {
-            setSelectedServer(data[0].id)
-          }
-        }
+        if (error) throw error
+        setGuilds(data ?? [])
+      } catch {
+        if (!cancelled) setGuildsError(true)
       } finally {
         if (!cancelled) setGuildsLoading(false)
       }
@@ -77,9 +73,14 @@ export default function EditClubModal({
     return () => { cancelled = true }
   }, [isOpen, member?.discord_id])
 
-  const isDisconnecting = originalChannel !== '' && selectedChannel === ''
-  const isRerouting = originalChannel !== '' && selectedChannel !== '' && selectedChannel !== originalChannel
-  const showDiscordWarning = isDisconnecting || isRerouting
+  const serverChanged = selectedServer !== originalServer
+  const channelChanged = selectedChannel !== originalChannel
+  const discordLinkChanged = serverChanged || channelChanged
+  const isDisconnecting =
+    (originalServer !== '' && selectedServer === '') || (originalChannel !== '' && selectedChannel === '')
+  const isRerouting = originalChannel !== '' && channelChanged
+  const isMovingServer = originalServer !== '' && serverChanged
+  const showDiscordWarning = isDisconnecting || isRerouting || isMovingServer
   const canSave = name.trim() !== '' && !(showDiscordWarning && !discordAcknowledged) && !loading
 
   const handleSubmit = async () => {
@@ -92,9 +93,12 @@ export default function EditClubModal({
         body: {
           id: club.id,
           name: name.trim(),
-          server_id: selectedServer || null,
-          discord_channel: selectedChannel || null,
           founded_date: foundedDate || null,
+          // Omitted fields keep their value, so an edit that doesn't touch Discord can't unlink the club
+          ...(discordLinkChanged && {
+            server_id: selectedServer || null,
+            discord_channel: selectedChannel || null,
+          }),
         },
       })
       if (error) throw error
@@ -107,13 +111,20 @@ export default function EditClubModal({
     }
   }
 
+  const handleServerChange = (serverId: string) => {
+    const hasOriginalChannel = serverId === originalServer
+      || guilds.some(g => g.id === serverId && g.channels.some(ch => ch.id === originalChannel))
+    setSelectedServer(serverId)
+    setSelectedChannel(hasOriginalChannel ? originalChannel : '')
+    setDiscordAcknowledged(false)
+  }
+
   const handleClose = () => {
     if (loading) return
     setName('')
     setFoundedDate('')
     setSelectedServer('')
     setSelectedChannel('')
-    setOriginalChannel('')
     setDiscordAcknowledged(false)
     setGuilds([])
     onError('')
@@ -121,7 +132,7 @@ export default function EditClubModal({
   }
 
   const currentGuild = guilds.find(g => g.id === selectedServer)
-  const channels = currentGuild?.channels ?? []
+  const originalServerListed = guilds.some(g => g.id === originalServer)
 
   return (
     <BaseModal
@@ -202,9 +213,11 @@ export default function EditClubModal({
                 <KluvsSpinner size={16} />
                 <span>Loading servers…</span>
               </div>
+            ) : guildsError ? (
+              <p className="t-body-m text-[var(--color-text-secondary)]">Couldn't load your Discord servers.</p>
             ) : guilds.length > 0 ? (
               <>
-                {guilds.length === 1 ? (
+                {guilds.length === 1 && originalServerListed ? (
                   <div>
                     <p className="t-eyebrow text-[var(--color-text-secondary)] mb-1">Server</p>
                     <p className="t-body-m text-[var(--color-text-primary)]">{guilds[0].name}</p>
@@ -220,15 +233,14 @@ export default function EditClubModal({
                       <select
                         id="edit-club-server-select"
                         value={selectedServer}
-                        onChange={(e) => {
-                          setSelectedServer(e.target.value)
-                          setSelectedChannel('')
-                          setDiscordAcknowledged(false)
-                        }}
+                        onChange={(e) => handleServerChange(e.target.value)}
                         className="t-body-m w-full appearance-none bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-input pl-4 pr-10 py-[13px] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-colors"
                         disabled={loading}
                       >
                         <option value="">No server</option>
+                        {originalServer && !originalServerListed && (
+                          <option value={originalServer}>Current server (not in your list)</option>
+                        )}
                         {guilds.map(g => (
                           <option key={g.id} value={g.id}>{g.name}</option>
                         ))}
@@ -238,7 +250,7 @@ export default function EditClubModal({
                   </div>
                 )}
 
-                {selectedServer && (
+                {currentGuild && (
                   <div>
                     <label htmlFor="edit-club-channel-select" className="t-eyebrow" style={{
                       display: 'block',
@@ -257,7 +269,7 @@ export default function EditClubModal({
                         disabled={loading}
                       >
                         <option value="">No channel</option>
-                        {channels.map(ch => (
+                        {currentGuild.channels.map(ch => (
                           <option key={ch.id} value={ch.id}>#{ch.name}</option>
                         ))}
                       </select>
@@ -274,7 +286,9 @@ export default function EditClubModal({
                     <p className="t-body-m" style={{ color: 'var(--color-primary)' }}>
                       {isDisconnecting
                         ? "You're disconnecting this club from Discord. Bot notifications will stop until a new channel is connected."
-                        : "You're moving this club to a different Discord channel. The bot will stop posting to the current channel."}
+                        : isRerouting
+                          ? "You're moving this club to a different Discord channel. The bot will stop posting to the current channel."
+                          : "You're moving this club to a different Discord server."}
                     </p>
                     <label className="flex items-center gap-2.5 cursor-pointer">
                       <input
