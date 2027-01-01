@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { bookErrorMessage, bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
 import type { Book, BookSearchResult } from '../types'
 import KluvsSpinner from './KluvsSpinner'
+import CoverSlot from './ui/CoverSlot'
 import Icon from './ui/Icon'
 
 const PAGE_SIZE = 10
@@ -118,13 +119,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
     <div ref={containerRef} className="relative">
       {selectedBook ? (
         <div className="flex items-center gap-3 bg-[var(--color-input-bg)] border border-[var(--color-input-border)] rounded-input px-4 py-3">
-          {selectedBook.image_url && (
-            <img
-              src={selectedBook.image_url}
-              alt={selectedBook.title}
-              className="h-12 w-8 object-cover rounded flex-shrink-0"
-            />
-          )}
+          <CoverSlot imageUrl={selectedBook.image_url} width={32} height={48} alt={selectedBook.title} />
           <div className="flex-1 min-w-0">
             <p className="t-label text-[var(--color-text-primary)] truncate">{selectedBook.title}</p>
             <p className="t-body-m text-[var(--color-text-secondary)] truncate">{selectedBook.author}</p>
@@ -184,17 +179,7 @@ export default function BookSearchInput({ onSelect, initialBook, disabled }: Boo
                 role="option"
                 aria-selected={false}
               >
-                {book.cover_url ? (
-                  <img
-                    src={book.cover_url}
-                    alt={book.title}
-                    className="h-12 w-8 object-cover rounded flex-shrink-0"
-                  />
-                ) : (
-                  <div className="h-12 w-8 bg-[var(--color-bg-elevated)] rounded flex-shrink-0 flex items-center justify-center">
-                    <Icon name="ic_book" size={16} className="text-[var(--color-text-secondary)]" />
-                  </div>
-                )}
+                <CoverSlot imageUrl={book.cover_url} width={32} height={48} alt={book.title} />
                 <div className="flex-1 min-w-0">
                   <p className="t-label text-[var(--color-text-primary)] truncate">{book.title}</p>
                   <p className="t-body-m text-[var(--color-text-secondary)] truncate">{book.authors.join(', ')}</p>
