@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, fireEvent, within } from '../utils/test-utils'
 import { MemoryRouter } from 'react-router-dom'
 import BooksPage from '../../pages/BooksPage'
+import { FunctionError } from '../../supabase'
 import type { AuthorDetail, AuthorTopBook, Book, BookDetail, BookSearchResult, ShelfEntry } from '../../types'
 
 // ── MobileTopBarContext mock ───────────────────────────────────────────────────
@@ -20,8 +21,16 @@ vi.mock('../../supabase', () => {
     auth: { getSession: vi.fn(), onAuthStateChange: vi.fn() },
     functions: { invoke: vi.fn() },
   }
+  class FunctionError extends Error {
+    readonly status: number
+    constructor(message: string, status: number) {
+      super(message)
+      this.status = status
+    }
+  }
   return {
     supabase: mockClient,
+    FunctionError,
     invokeFunction: (...args: any[]) => mockClient.functions.invoke(...args),
     getAvatarUrl: (path: string) => `https://example.com/${path}`,
   }
@@ -126,6 +135,7 @@ type Handler = (endpoint: string, options: { method: string; body?: any }) => un
 
 const ok = (data: unknown) => ({ data, error: null })
 const fail = (message = 'failed') => ({ data: null, error: new Error(message) })
+const tooMany = () => ({ data: null, error: new FunctionError('Too many requests, try again later', 429) })
 
 let mockSupabase: any
 /** Answers by operation, e.g. `GET book-search`. Tests override the ones they care about. */
@@ -691,6 +701,23 @@ describe('BooksPage', () => {
     })
   })
 
+  describe('Too many requests', () => {
+    it('says so when searching', async () => {
+      backend['GET book-search'] = () => tooMany()
+      await renderPage()
+      await searchFor('classics')
+      expect(screen.getByText('Too many requests, try again later')).toBeInTheDocument()
+    })
+
+    it('says so when opening a book that has to be imported', async () => {
+      backend['POST book-import'] = () => tooMany()
+      await renderPage()
+      await searchFor('gatsby')
+      await click(screen.getByText('The Great Gatsby'))
+      expect(screen.getByText('Too many requests, try again later')).toBeInTheDocument()
+    })
+  })
+
   describe('Infinite scroll and back-to-top', () => {
     // jsdom has no layout, so the page always counts as scrolled to the bottom
     const scroll = () => act(async () => {
@@ -727,15 +754,28 @@ describe('BooksPage', () => {
       expect(screen.getByText('1984')).toBeInTheDocument()
     })
 
-    it('keeps the results when loading more fails', async () => {
-      backend['GET book-search'] = endpoint => endpoint.includes('cursor=')
-        ? fail()
-        : ok({ results: [gatsbyResult], next_cursor: 'page-2' })
+    it('keeps the results when loading more fails, and loads more again only on Retry', async () => {
+      let failing = true
+      backend['GET book-search'] = endpoint => {
+        if (!endpoint.includes('cursor=')) return ok({ results: [gatsbyResult], next_cursor: 'page-2' })
+        return failing ? tooMany() : ok({ results: [orwellResult], next_cursor: null })
+      }
       await renderPage()
       await searchFor('classics')
       await scroll()
       expect(screen.getByText('The Great Gatsby')).toBeInTheDocument()
       expect(screen.queryByText(/search failed/i)).not.toBeInTheDocument()
+      expect(screen.getByText('Too many requests, try again later')).toBeInTheDocument()
+
+      await scroll()
+      expect(calls('book-search')).toHaveLength(2)
+
+      failing = false
+      await click(screen.getByRole('button', { name: 'Retry' }))
+      expect(calls('book-search')[2]).toContain('cursor=page-2')
+      expect(screen.getByText('The Great Gatsby')).toBeInTheDocument()
+      expect(screen.getByText('1984')).toBeInTheDocument()
+      expect(screen.queryByText('Too many requests, try again later')).not.toBeInTheDocument()
     })
 
     it('calls window.scrollTo when back-to-top button is clicked', async () => {

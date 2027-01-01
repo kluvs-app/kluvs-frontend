@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { invokeFunction } from '../supabase'
-import { bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
+import { bookErrorMessage, bookRefKey, loadBookDetail, MAX_QUERY_LENGTH, searchBooks } from '../services/books'
 import type { BookRef } from '../services/books'
 import { displayLanguage } from '../utils/language'
 import type {
@@ -100,6 +100,7 @@ export default function BooksPage() {
   const [shelvesError, setShelvesError]     = useState('')
   const [nextCursor, setNextCursor]         = useState<string | null>(null)
   const [loadingMore, setLoadingMore]       = useState(false)
+  const [loadMoreError, setLoadMoreError]   = useState('')
   const [showBackToTop, setShowBackToTop]   = useState(false)
 
   const PAGE_SIZE = 12
@@ -142,6 +143,7 @@ export default function BooksPage() {
     if (cursor) setLoadingMore(true)
     else setSearching(true)
     setSearchError('')
+    setLoadMoreError('')
     try {
       const page = await searchBooks(q, PAGE_SIZE, cursor)
       if (request !== searchRequest.current) return
@@ -153,9 +155,15 @@ export default function BooksPage() {
         return added.length > 0 ? [...prev, ...added] : prev
       })
       setNextCursor(page.next_cursor)
-    } catch {
+    } catch (err: unknown) {
       if (request !== searchRequest.current) return
-      if (!cursor) { setSearchError('Search failed. Please try again.'); setResults([]) }
+      if (cursor) {
+        // Keeps the cursor, so Retry picks up from the same page
+        setLoadMoreError(bookErrorMessage(err, 'Could not load more books. Please try again.'))
+        return
+      }
+      setSearchError(bookErrorMessage(err, 'Search failed. Please try again.'))
+      setResults([])
       setNextCursor(null)
     } finally {
       if (request === searchRequest.current) {
@@ -166,7 +174,8 @@ export default function BooksPage() {
   }, [])
 
   // Keep scroll state ref always current so the handler never reads stale closures
-  scrollStateRef.current = { nextCursor, loadingMore, query }
+  // After a failed page only Retry loads more, so scrolling can't keep repeating the request
+  scrollStateRef.current = { nextCursor: loadMoreError ? null : nextCursor, loadingMore, query }
 
   // Scroll listener — infinite load + back-to-top visibility
   useEffect(() => {
@@ -201,6 +210,7 @@ export default function BooksPage() {
     setLoadingMore(false)
     setNextCursor(null)
     setSearchError('')
+    setLoadMoreError('')
   }
 
   const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -255,8 +265,8 @@ export default function BooksPage() {
       // A merged book comes back under another ID, so use this one from here on
       setSelectedBook(loaded.book)
       if (ref.book_id == null && bookId != null) loadLikeAndShelf(bookId, request)
-    } catch {
-      if (request === detailRequest.current) setDetailError('Could not load this book. Please try again.')
+    } catch (err: unknown) {
+      if (request === detailRequest.current) setDetailError(bookErrorMessage(err, 'Could not load this book. Please try again.'))
     } finally {
       if (request === detailRequest.current) setLoadingDetail(false)
     }
@@ -591,6 +601,9 @@ export default function BooksPage() {
                   ))}
                 </BookGrid>
                 {loadingMore && <div className="mt-5"><GridShimmer search count={PAGE_SIZE} /></div>}
+                {loadMoreError && (
+                  <ErrorState message={loadMoreError} isNoConnection={!isOnline} onRetry={() => search(query, nextCursor)} compact inline />
+                )}
               </>
             )}
           </>

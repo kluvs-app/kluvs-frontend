@@ -31,6 +31,7 @@ export default function AddClubModal({
   const [formData, setFormData] = useState<AddClubFormData>({ name: '', discord_channel: '' })
   const [guilds, setGuilds] = useState<DiscordGuild[]>([])
   const [guildsLoading, setGuildsLoading] = useState(false)
+  const [guildsError, setGuildsError] = useState(false)
   const [selectedServer, setSelectedServer] = useState('')
 
   const handleSubmit = async () => {
@@ -80,16 +81,21 @@ export default function AddClubModal({
     let cancelled = false
     const fetchGuilds = async () => {
       setGuildsLoading(true)
+      setGuildsError(false)
+      setGuilds([])
+      setSelectedServer('')
       try {
         const { data, error } = await invokeFunction<DiscordGuild[]>(
           `discord-guilds?member_id=${encodeURIComponent(member.id)}`,
           { method: 'GET' }
         )
         if (cancelled) return
-        if (!error && Array.isArray(data)) {
-          setGuilds(data)
-          if (data.length === 1) setSelectedServer(data[0].id)
-        }
+        if (error) throw error
+        const loaded = data ?? []
+        setGuilds(loaded)
+        if (loaded.length === 1) setSelectedServer(loaded[0].id)
+      } catch {
+        if (!cancelled) setGuildsError(true)
       } finally {
         if (!cancelled) setGuildsLoading(false)
       }
@@ -164,6 +170,8 @@ export default function AddClubModal({
                 <KluvsSpinner size={16} />
                 <span>Loading servers…</span>
               </div>
+            ) : guildsError ? (
+              <p className="t-body-m text-[var(--color-text-secondary)]">Couldn't load your Discord servers.</p>
             ) : guilds.length > 0 ? (
               <>
                 {guilds.length === 1 ? (

@@ -1,4 +1,4 @@
-import { invokeFunction } from '../supabase'
+import { FunctionError, invokeFunction } from '../supabase'
 import type { BookDetail, BookSearchPage, BookSearchResult } from '../types'
 
 /** The IDs of a book that may not be in the Kluvs library yet: search results and an author's top books. */
@@ -9,6 +9,11 @@ export const MAX_QUERY_LENGTH = 200
 
 // Each page costs a request to Hardcover, so stop looking after a few empty ones
 const MAX_EMPTY_PAGES = 3
+
+/** The message for a failed book request: the backend's own when over the rate limit, else `fallback`. */
+export function bookErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof FunctionError && err.status === 429 ? err.message : fallback
+}
 
 /** Identifies a book in a list. It stays the same when the book gets a Kluvs ID. */
 export function bookRefKey(ref: BookRef): string {
