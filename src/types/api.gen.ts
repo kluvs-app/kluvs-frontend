@@ -2148,6 +2148,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     createClub: {
@@ -2189,6 +2198,15 @@ export interface operations {
             /** @description Server not found (if server_id provided), or owner member not found (bot caller) */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -2863,6 +2881,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Internal error or missing API key */
             500: {
                 headers: {
@@ -2897,6 +2924,15 @@ export interface operations {
             /** @description Missing required fields, or Google Books has no volume with `external_google_id` */
             400: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -2947,6 +2983,15 @@ export interface operations {
             /** @description No valid auth token */
             401: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -3008,6 +3053,15 @@ export interface operations {
             /** @description The source has no book with that ID */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -3131,6 +3185,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Internal server error */
             500: {
                 headers: {
@@ -3197,6 +3260,15 @@ export interface operations {
             /** @description Book not found, or the edition does not belong to that book on Hardcover */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -4857,6 +4929,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Too many Discord lookups from this user; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Missing DISCORD_BOT_TOKEN env var, or Discord API error. */
             500: {
                 headers: {
@@ -4906,6 +4987,15 @@ export interface operations {
             /** @description Method not allowed. */
             405: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many book requests from this user. Only requests that reach Hardcover or Google Books count; the bot has no limit */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content?: never;
