@@ -3328,6 +3328,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The image is no longer available. Clients show their placeholder, as for any image that doesn't load */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The source image could not be fetched */
             502: {
                 headers: {
