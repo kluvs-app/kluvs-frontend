@@ -152,6 +152,13 @@ export const faqCategories: FaqCategory[] = [
           'Already made your club on the web? Run `/link_club` in the channel instead of `/setup`. To see everything the bot can do, run `/usage`.',
       },
       {
+        id: 'discord-who-can-join',
+        question: 'Who can join a club on Discord?',
+        answer:
+          'Anyone who can use the club\'s channel can join with `/join`, even if the club is private on the web or in the app. To limit who can join, limit who can access the channel in Discord.\n\n' +
+          'The same goes for removing someone: they can join again with `/join` unless they also lose access to the channel.',
+      },
+      {
         id: 'discord-who-manages',
         question: 'Who manages Kluvs on a Discord server?',
         answer:
