@@ -140,11 +140,11 @@ describe('ClubsPage', () => {
     it('closes modal on dismiss', async () => {
       const user = userEvent.setup()
       renderPage({ openNewModal: true })
-      await waitFor(() => screen.getByTestId('add-club-modal'))
+      // Wait for the clubs first: the page remounts the modal when they load.
+      await screen.findByText('Book Lovers Club')
       await user.click(screen.getByRole('button', { name: /close/i }))
-      await waitFor(() => expect(screen.queryByTestId('add-club-modal')).not.toBeInTheDocument(), { timeout: 5000 })
-      // Test-level timeout above the inner waitFor's 5s: this flakes on slow CI runners under coverage.
-    }, 15000)
+      expect(screen.queryByTestId('add-club-modal')).not.toBeInTheDocument()
+    })
   })
 
   describe('Member role', () => {
