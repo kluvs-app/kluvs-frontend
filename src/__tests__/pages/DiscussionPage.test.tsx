@@ -504,9 +504,13 @@ describe('DiscussionPage', () => {
       })
       afterEach(() => { global.IntersectionObserver = original })
 
-      const scrollToEnd = () => act(async () => {
-        observerCallback?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
-      })
+      const scrollToEnd = async () => {
+        // The observer is set up in an effect, which can run after the posts are on screen.
+        await waitFor(() => expect(observerCallback).not.toBeNull())
+        await act(async () => {
+          observerCallback!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+        })
+      }
 
       it('loads the next page at the end of the feed, skips duplicates and stops on the last page', async () => {
         withImpl(endpoint => {
